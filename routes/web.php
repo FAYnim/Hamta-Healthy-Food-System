@@ -138,9 +138,11 @@ Route::post('admin/login', [AuthController::class, 'login']);
 Route::post('admin/logout', [AuthController::class, 'logout'])->name('admin.logout');
 
 // ─── Admin (dilindungi middleware) ────────────────────────────────────────────
-Route::middleware('admin.auth')->group(function () {
+Route::middleware(['admin.auth', 'admin.inertia'])->group(function () {
 
     Route::get('/admin/dashboard', [DashboardController::class, 'index'])->name('admin.dashboard');
+    Route::get('/admin/notifications/summary', [DashboardController::class, 'notificationsSummary'])
+        ->name('admin.notifications.summary');
 
     Route::get('/admin/kasir', [KasirController::class, 'index'])->name('admin.kasir');
     Route::post('/admin/kasir', [KasirController::class, 'store'])->name('admin.kasir.store');

@@ -7,21 +7,42 @@ use App\Models\Promo;
 use App\Services\PromoService;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
+use Inertia\Inertia;
+use Inertia\Response;
 
 class PromoController extends Controller
 {
-    public function index(Request $request)
+    public function index(Request $request): Response
     {
         // Tampilkan semua promo (aktif & nonaktif) supaya admin bisa monitored & diaktifkan kembali
-        $q = trim((string) $request->query('q'));
+        $q = is_string($request->query('q')) ? trim($request->query('q')) : '';
 
         $promo = Promo::query()
             // Filter cari by nama promo (opsional, bila kolom q diisi)
             ->when($q !== '', fn ($query) => $query->where('nama_promo', 'like', "%{$q}%"))
             ->orderBy('nama_promo')
-            ->get();
+            ->get()
+            ->map(fn (Promo $item): array => [
+                'id_promo' => $item->id_promo,
+                'nama_promo' => $item->nama_promo,
+                'deskripsi' => $item->deskripsi,
+                'tipe_potongan' => $item->tipe_potongan,
+                'nilai_potongan' => $item->nilai_potongan !== null ? (float) $item->nilai_potongan : null,
+                'syarat_min_porsi' => $item->syarat_min_porsi !== null ? (int) $item->syarat_min_porsi : null,
+                'batas_penggunaan' => (int) $item->batas_penggunaan,
+                'jumlah_terpakai' => (int) $item->jumlah_terpakai,
+                'status_aktif' => (bool) $item->status_aktif,
+                'tanggal_mulai' => $item->tanggal_mulai?->format('Y-m-d'),
+                'tanggal_selesai' => $item->tanggal_selesai?->format('Y-m-d'),
+                'tanggal_mulai_label' => $item->tanggal_mulai?->translatedFormat('d M Y'),
+                'tanggal_selesai_label' => $item->tanggal_selesai?->translatedFormat('d M Y'),
+            ])
+            ->values();
 
-        return view('admin.promo', ['promo' => $promo, 'q' => $q]);
+        return Inertia::render('admin/promo', [
+            'promo' => $promo,
+            'q' => $q,
+        ]);
     }
 
     public function toggleStatus(Request $request, $id)

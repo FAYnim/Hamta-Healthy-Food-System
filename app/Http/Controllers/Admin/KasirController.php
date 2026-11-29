@@ -19,39 +19,73 @@ use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
+use Inertia\Inertia;
+use Inertia\Response;
 
 class KasirController extends Controller
 {
-    public function index()
+    public function index(): Response
     {
         // Produk aktif saja yang bisa dipilih kasir (produk sold-out disembunyikan)
         $produk = Produk::where('status_aktif', true)
             ->orderBy('nama_produk')
-            ->get();
+            ->get()
+            ->map(fn (Produk $item): array => [
+                'id_produk' => $item->id_produk,
+                'nama_produk' => $item->nama_produk,
+                'kategori' => $item->kategori,
+                'harga_offline' => (float) $item->harga_offline,
+                'bisa_dikustom' => (bool) $item->bisa_dikustom,
+                'foto_url' => $item->foto ? asset('storage/'.$item->foto) : null,
+            ])
+            ->values();
 
         // Komponen salad aktif, dipisah per jenis (sayuran & protein) buat section di form kasir
-        $komponen = KomponenSalad::where('status_aktif', true)->get();
-        $sayuran = $komponen->where('jenis', 'sayuran')->values();
-        $protein = $komponen->where('jenis', 'protein')->values();
+        $komponen = KomponenSalad::where('status_aktif', true)
+            ->orderBy('nama_komponen')
+            ->get();
+
+        $mapKomponen = fn (KomponenSalad $k): array => [
+            'id_komponen' => $k->id_komponen,
+            'nama_komponen' => $k->nama_komponen,
+            'jenis' => $k->jenis,
+            'harga_tambahan' => (float) $k->harga_tambahan,
+        ];
+
+        $sayuran = $komponen->where('jenis', 'sayuran')->map($mapKomponen)->values();
+        $protein = $komponen->where('jenis', 'protein')->map($mapKomponen)->values();
 
         // Cabang MERR sebagai satu-satunya outlet kasir offline
         $cabangMerr = Cabang::where('nama_cabang', 'like', '%merr%')->first() ?? Cabang::first();
-        $cabang = Cabang::orderBy('nama_cabang')->get();
 
         // Promo yang sedang berlaku, biar kasir tahu promo mana yang bisa dipakai customer.
-        // Promo tetap diterapkan otomatis oleh PromoService, ini cuma informasi.
+        // Promo tetap diterapkan otomatis oleh PromoService, ini cuma informasi & live preview.
         $promoAktif = Promo::where('status_aktif', true)
             ->whereColumn('jumlah_terpakai', '<', 'batas_penggunaan')
             ->orderBy('nama_promo')
-            ->get();
+            ->get()
+            ->map(fn (Promo $p): array => [
+                'id_promo' => $p->id_promo,
+                'nama_promo' => $p->nama_promo,
+                'tipe_potongan' => $p->tipe_potongan,
+                'nilai_potongan' => $p->nilai_potongan !== null ? (float) $p->nilai_potongan : null,
+                'syarat_min_porsi' => $p->syarat_min_porsi !== null ? (int) $p->syarat_min_porsi : null,
+                'batas_penggunaan' => (int) $p->batas_penggunaan,
+                'jumlah_terpakai' => (int) $p->jumlah_terpakai,
+                'tanggal_mulai' => $p->tanggal_mulai?->format('Y-m-d'),
+                'tanggal_selesai' => $p->tanggal_selesai?->format('Y-m-d'),
+            ])
+            ->values();
 
-        return view('admin.kasir', [
+        return Inertia::render('admin/kasir', [
             'produk' => $produk,
             'sayuran' => $sayuran,
             'protein' => $protein,
-            'cabang' => $cabang,
-            'cabangMerr' => $cabangMerr,
-            'promoAktif' => $promoAktif,
+            'cabang_merr' => $cabangMerr ? [
+                'id_cabang' => $cabangMerr->id_cabang,
+                'nama_cabang' => $cabangMerr->nama_cabang,
+            ] : null,
+            'promo_aktif' => $promoAktif,
         ]);
     }
 
@@ -237,10 +271,17 @@ class KasirController extends Controller
             return $this->siapkanResponQris($pesanan, $namaPromo);
         }
 
-        // Kembali ke halaman kasir dengan pesan sukses
+        // Kembali ke halaman kasir dengan pesan sukses (Inertia mengikuti redirect via XHR)
         return redirect()->route('admin.kasir')
             ->with('success', 'Transaksi kasir tersimpan dengan kode pesanan '.$pesanan->kode_pesanan.'.'
-                .($namaPromo !== '' ? ' Promo terpakai: '.$namaPromo.'.' : ''));
+                .($namaPromo !== '' ? ' Promo terpakai: '.$namaPromo.'.' : ''))
+            ->with('last_kasir_order', [
+                'kode_pesanan' => $pesanan->kode_pesanan,
+                'subtotal' => (float) $pesanan->subtotal,
+                'total_diskon' => (float) $pesanan->total_diskon,
+                'total_bayar' => (float) $pesanan->total_bayar,
+                'nama_promo' => $namaPromo,
+            ]);
     }
 
     /**

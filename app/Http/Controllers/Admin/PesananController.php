@@ -10,6 +10,8 @@ use App\Services\PromoService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Validation\Rule;
+use Inertia\Inertia;
+use Inertia\Support\Header;
 
 class PesananController extends Controller
 {
@@ -19,8 +21,9 @@ class PesananController extends Controller
         Pesanan::sinkronkanPesananExpired();
 
         // Tampilkan semua pesanan (online & kasir), filter status + pencarian opsional
-        $status = $request->query('status');
-        $q = trim((string) $request->query('q'));
+        $status = is_string($request->query('status')) ? $request->query('status') : null;
+        $q = is_string($request->query('q')) ? trim($request->query('q')) : '';
+        $detailId = $request->integer('detail') ?: null;
 
         $pesanan = Pesanan::with(['cabang', 'admin', 'detailPesanan.komponenSalad', 'promo', 'rating'])
             ->when(in_array($status, ['diproses', 'siap', 'selesai', 'batal'], true),
@@ -31,24 +34,29 @@ class PesananController extends Controller
                 ->orWhere('no_whatsapp', 'like', "%{$q}%")))
             ->latest()
             ->paginate(10)
-            ->withQueryString();
+            ->withQueryString()
+            ->through(fn (Pesanan $item): array => $this->formatPesanan($item));
 
-        return view('admin.daftar_pesanan', [
+        return Inertia::render('admin/daftar_pesanan', [
             'pesanan' => $pesanan,
             'status' => $status,
             'q' => $q,
+            'detail_id' => $detailId,
         ]);
     }
 
     public function show($id)
     {
-        // Detail 1 pesanan untuk panel drawer (relasi lengkap utk tampilan)
+        // Detail 1 pesanan (JSON terstruktur)
         $pesanan = Pesanan::with(['cabang', 'admin', 'detailPesanan.komponenSalad', 'promo', 'rating'])
             ->findOrFail($id);
 
         $pesanan->batalkanJikaExpired();
 
-        return view('admin.partials.pesanan_detail', ['pesanan' => $pesanan]);
+        return response()->json([
+            'ok' => true,
+            'pesanan' => $this->formatPesanan($pesanan),
+        ]);
     }
 
     public function konfirmasiOngkir(Request $request, $id)
@@ -62,8 +70,7 @@ class PesananController extends Controller
 
         // Ongkir hanya relevan untuk pesanan delivery
         if ($pesanan->metode_ambil !== 'delivery') {
-            return redirect()->route('admin.daftar_pesanan')
-                ->with('error', 'Ongkir hanya bisa dikonfirmasi untuk pesanan delivery.');
+            return $this->responAksi($request, $pesanan, 'Ongkir hanya bisa dikonfirmasi untuk pesanan delivery.', 'error');
         }
 
         // Simpan ongkir + tandai sudah terkonfirmasi, lalu hitung ulang total tagihan
@@ -73,8 +80,6 @@ class PesananController extends Controller
         ]);
 
         // Hitung ulang diskon & total bayar (subtotal - diskon + ongkir).
-        // Promo gratis ongkir baru ada nilainya di sini, karena tarif ongkir
-        // baru diketahui setelah admin mengonfirmasi.
         app(PromoService::class)->terapkanUlang($pesanan);
         $pesanan->refresh();
 
@@ -102,13 +107,7 @@ class PesananController extends Controller
             }
         }
 
-        // Dari loker (ajax) → balik partial segar supaya panel tetap terbuka
-        if ($request->ajax()) {
-            return $this->show($pesanan->id_pesanan);
-        }
-
-        return redirect()->route('admin.daftar_pesanan')
-            ->with('success', 'Ongkir pesanan '.$pesanan->kode_pesanan.' berhasil dikonfirmasi.');
+        return $this->responAksi($request, $pesanan, 'Ongkir pesanan '.$pesanan->kode_pesanan.' berhasil dikonfirmasi.');
     }
 
     public function updateStatus(Request $request, $id)
@@ -119,20 +118,11 @@ class PesananController extends Controller
         ]);
 
         $pesanan = Pesanan::findOrFail($id);
-
-        // Status ini berlaku untuk SELURUH pesanan (semua item di dalamnya ikut berstatus sama),
-        // beda dengan batalkanItem() yang cuma mengubah satu baris detail saja
         $pesanan->update([
             'status_pesanan' => $data['status_pesanan'],
         ]);
 
-        // Dari loker (ajax) → balik partial segar supaya panel tetap terbuka
-        if ($request->ajax()) {
-            return $this->show($pesanan->id_pesanan);
-        }
-
-        return redirect()->route('admin.daftar_pesanan')
-            ->with('success', 'Status pesanan '.$pesanan->kode_pesanan.' diubah menjadi '.$data['status_pesanan'].'.');
+        return $this->responAksi($request, $pesanan, 'Status pesanan '.$pesanan->kode_pesanan.' diubah menjadi '.$data['status_pesanan'].'.');
     }
 
     public function updatePembayaran(Request $request, $id)
@@ -146,12 +136,7 @@ class PesananController extends Controller
             'status_pembayaran' => $data['status_pembayaran'],
         ]);
 
-        if ($request->ajax()) {
-            return $this->show($pesanan->id_pesanan);
-        }
-
-        return redirect()->route('admin.daftar_pesanan')
-            ->with('success', 'Status pembayaran pesanan '.$pesanan->kode_pesanan.' diubah menjadi '.$data['status_pembayaran'].'.');
+        return $this->responAksi($request, $pesanan, 'Status pembayaran pesanan '.$pesanan->kode_pesanan.' diubah menjadi '.$data['status_pembayaran'].'.');
     }
 
     public function batalkanItem(Request $request, $id_detail)
@@ -161,32 +146,86 @@ class PesananController extends Controller
         $pesanan = $detail->pesanan;
 
         if ($detail->status_item === 'dibatalkan') {
-            // Sudah dibatalkan sebelumnya — tidak ada perubahan, hanya beri pesan error
             $flash = 'error';
             $pesan = 'Item "'.$detail->nama_item.'" pada pesanan '.$pesanan->kode_pesanan.' sudah dibatalkan sebelumnya.';
         } else {
-            // Hanya item ini yang dibatalkan, pesanan utama & item lain TIDAK ikut berubah
-            // (dipakai saat satu item kehabisan stok, sisanya tetap diproses)
             $detail->update([
                 'status_item' => 'dibatalkan',
             ]);
 
-            // Hitung ulang subtotal & diskon pesanan induk (item batal tidak dihitung).
-            // Promo ikut dihitung ulang karena diskon persen bergantung pada subtotal,
-            // dan total bayar tidak boleh jadi negatif.
             $subtotalBaru = $pesanan->detailPesanan()->where('status_item', '!=', 'dibatalkan')->sum('subtotal_item');
-
             app(PromoService::class)->terapkanUlang($pesanan, (float) $subtotalBaru);
 
             $flash = 'success';
             $pesan = 'Item "'.$detail->nama_item.'" pada pesanan '.$pesanan->kode_pesanan.' dibatalkan.';
         }
 
-        // Dari loker (ajax) → balik partial segar supaya panel tetap terbuka
-        if ($request->ajax()) {
-            return $this->show($pesanan->id_pesanan);
+        return $this->responAksi($request, $pesanan, $pesan, $flash);
+    }
+
+    private function responAksi(Request $request, Pesanan $pesanan, string $pesan, string $flash = 'success')
+    {
+        if ($request->header(Header::INERTIA)) {
+            return back()->with($flash, $pesan);
+        }
+
+        if ($request->ajax() || $request->expectsJson()) {
+            $pesanan->load(['cabang', 'admin', 'detailPesanan.komponenSalad', 'promo', 'rating']);
+
+            return response()->json([
+                'ok' => $flash !== 'error',
+                'message' => $pesan,
+                'pesanan' => $this->formatPesanan($pesanan),
+            ]);
         }
 
         return redirect()->route('admin.daftar_pesanan')->with($flash, $pesan);
+    }
+
+    /** @return array<string, mixed> */
+    private function formatPesanan(Pesanan $pesanan): array
+    {
+        return [
+            'id_pesanan' => $pesanan->id_pesanan,
+            'kode_pesanan' => $pesanan->kode_pesanan,
+            'jenis' => $pesanan->jenis,
+            'nama_pelanggan' => $pesanan->nama_pelanggan ?: 'Walk-in',
+            'no_whatsapp' => $pesanan->no_whatsapp,
+            'metode_ambil' => $pesanan->metode_ambil,
+            'alamat_delivery' => $pesanan->alamat_delivery,
+            'ongkir' => $pesanan->ongkir !== null ? (float) $pesanan->ongkir : null,
+            'status_ongkir' => $pesanan->status_ongkir,
+            'subtotal' => (float) $pesanan->subtotal,
+            'total_diskon' => (float) $pesanan->total_diskon,
+            'total_bayar' => (float) $pesanan->total_bayar,
+            'metode_bayar' => $pesanan->metode_bayar,
+            'midtrans_order_id' => $pesanan->midtrans_order_id,
+            'bukti_bayar_url' => $pesanan->bukti_bayar ? asset('storage/'.$pesanan->bukti_bayar) : null,
+            'status_pembayaran' => $pesanan->status_pembayaran,
+            'status_pesanan' => $pesanan->status_pesanan,
+            'cabang_nama' => $pesanan->cabang?->nama_cabang,
+            'tracking_url' => route('customer.status_pesanan', $pesanan->kode_pesanan),
+            'created_at_formatted' => $pesanan->created_at?->format('d M Y, H:i'),
+            'detail_pesanan' => $pesanan->detailPesanan->map(fn (DetailPesanan $d): array => [
+                'id_detail' => $d->id_detail,
+                'nama_item' => $d->nama_item,
+                'jumlah' => (int) $d->jumlah,
+                'harga_satuan' => (float) $d->harga_satuan,
+                'subtotal_item' => (float) $d->subtotal_item,
+                'catatan' => $d->catatan,
+                'status_item' => $d->status_item,
+                'komponen' => $d->komponenSalad->pluck('nama_komponen')->values()->all(),
+            ])->values()->all(),
+            'promo' => $pesanan->promo->map(fn ($promo): array => [
+                'id_promo' => $promo->id_promo,
+                'nama_promo' => $promo->nama_promo,
+                'nilai_potongan' => (float) $promo->pivot->nilai_potongan,
+            ])->values()->all(),
+            'rating' => $pesanan->rating ? [
+                'bintang' => (int) $pesanan->rating->bintang,
+                'ulasan' => $pesanan->rating->ulasan,
+                'created_at' => $pesanan->rating->created_at?->format('d M Y, H:i'),
+            ] : null,
+        ];
     }
 }

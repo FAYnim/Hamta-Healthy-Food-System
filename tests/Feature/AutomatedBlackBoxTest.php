@@ -14,6 +14,7 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Facades\Storage;
+use Inertia\Testing\AssertableInertia as Assert;
 use Tests\TestCase;
 
 class AutomatedBlackBoxTest extends TestCase
@@ -474,8 +475,12 @@ class AutomatedBlackBoxTest extends TestCase
         ])->get(route('admin.dashboard'));
 
         $response->assertStatus(200);
-        $response->assertSee('Total Pesanan');
-        $response->assertSee('Grafik Penjualan 7 Hari Terakhir');
+        $response->assertInertia(fn (Assert $page) => $page
+            ->component('admin/dashboard')
+            ->has('jumlah_pesanan_hari_ini')
+            ->has('pendapatan_hari_ini')
+            ->has('grafik_penjualan', 7)
+        );
     }
 
     public function test_admin_kelola_menu_toggle_sold_out(): void
@@ -513,8 +518,10 @@ class AutomatedBlackBoxTest extends TestCase
         ])->get(route('admin.kasir'));
 
         $response->assertStatus(200);
-        $response->assertSee('Cabang Outlet');
-        $response->assertSee('MERR');
+        $response->assertInertia(fn (Assert $page) => $page
+            ->component('admin/kasir')
+            ->where('cabang_merr.nama_cabang', $this->cabangMerr->nama_cabang)
+        );
     }
 
     public function test_admin_kasir_input_transaksi_offline_harga_offline(): void
@@ -757,8 +764,11 @@ class AutomatedBlackBoxTest extends TestCase
         ])->get(route('admin.laporan'));
 
         $response->assertStatus(200);
-        $response->assertSee('Salad Sayur Segar');
-        $response->assertSee('50.000');
+        $response->assertInertia(fn (Assert $page) => $page
+            ->component('admin/laporan')
+            ->where('laporan.0.nama_item', 'Salad Sayur Segar')
+            ->where('laporan.0.total_pendapatan', 50000)
+        );
     }
 
     public function test_admin_pengaturan_update_jam_cabang(): void

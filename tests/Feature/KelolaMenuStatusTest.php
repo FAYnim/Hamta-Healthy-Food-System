@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Models\Produk;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Inertia\Testing\AssertableInertia as Assert;
 use Tests\TestCase;
 
 class KelolaMenuStatusTest extends TestCase
@@ -105,8 +106,12 @@ class KelolaMenuStatusTest extends TestCase
         $this->admin()
             ->get(route('admin.kelola_menu'))
             ->assertOk()
-            ->assertSee('Tersedia')
-            ->assertSee('Sold-out');
+            ->assertInertia(fn (Assert $page) => $page
+                ->component('admin/kelola_menu')
+                ->has('produk.data', 2)
+                ->where('produk.data.0.status_aktif', true)
+                ->where('produk.data.1.status_aktif', false)
+            );
     }
 
     public function test_tanpa_login_tidak_bisa_toggle(): void
