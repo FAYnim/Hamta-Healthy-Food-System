@@ -138,6 +138,46 @@
                 </p>
             @endif
         </div>
+
+        <!-- Rating & Ulasan Pelanggan -->
+        <div class="bg-white border border-emerald-200/80 rounded-2xl p-4">
+            <div class="flex items-center justify-between gap-2 mb-2.5">
+                <div class="flex items-center gap-2 text-[#0B412B] font-bold text-sm">
+                    <x-lucide-star class="w-4 h-4 text-amber-400 fill-current shrink-0" />
+                    <span>Rating &amp; Ulasan Pelanggan</span>
+                </div>
+                @if ($pesanan->rating)
+                    <span class="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-amber-50 text-amber-700 border border-amber-200">
+                        {{ $pesanan->rating->bintang }} / 5 Bintang
+                    </span>
+                @endif
+            </div>
+
+            @if ($pesanan->rating)
+                <div class="flex items-center gap-1 mb-2">
+                    @for ($i = 1; $i <= 5; $i++)
+                        <x-lucide-star class="w-4 h-4 {{ $i <= $pesanan->rating->bintang ? 'text-amber-400 fill-current' : 'text-stone-300' }}" />
+                    @endfor
+                    @if ($pesanan->rating->created_at)
+                        <span class="text-[11px] text-stone-400 ml-2">{{ $pesanan->rating->created_at->format('d M Y, H:i') }}</span>
+                    @endif
+                </div>
+
+                @if (!empty($pesanan->rating->ulasan))
+                    <div class="bg-stone-50 rounded-xl p-3 border border-stone-200 text-xs text-stone-800 italic">
+                        "{{ $pesanan->rating->ulasan }}"
+                    </div>
+                @else
+                    <p class="text-xs text-stone-500 italic">
+                        Pelanggan memberikan rating bintang tanpa ulasan tertulis.
+                    </p>
+                @endif
+            @else
+                <p class="text-xs text-stone-500 italic bg-stone-50 rounded-xl p-3 border border-stone-200/80">
+                    Pelanggan belum memberikan rating atau ulasan untuk pesanan ini.
+                </p>
+            @endif
+        </div>
     </div>
 
     <!-- Kolom Kanan: Info pembayaran & status -->

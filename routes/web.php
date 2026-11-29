@@ -16,6 +16,7 @@ use App\Models\Cabang;
 use App\Models\KomponenSalad;
 use App\Models\Pengaturan;
 use App\Models\Produk;
+use App\Models\Rating;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/', function () {
@@ -25,7 +26,23 @@ Route::get('/', function () {
         ->limit(8)
         ->get();
 
-    return view('welcome', ['menus' => $menus]);
+    $testimonis = Rating::with('pesanan')
+        ->whereNotNull('ulasan')
+        ->where('ulasan', '!=', '')
+        ->orderByDesc('bintang')
+        ->orderByDesc('created_at')
+        ->limit(18)
+        ->get();
+
+    $jumlah_rating = Rating::count();
+    $rata_rating = $jumlah_rating > 0 ? Rating::avg('bintang') : null;
+
+    return view('welcome', [
+        'menus' => $menus,
+        'testimonis' => $testimonis,
+        'jumlah_rating' => $jumlah_rating,
+        'rata_rating' => $rata_rating,
+    ]);
 })->name('home');
 
 // ─── Customer ────────────────────────────────────────────────────────────────
@@ -127,6 +144,10 @@ Route::middleware('admin.auth')->group(function () {
 
     Route::get('/admin/kasir', [KasirController::class, 'index'])->name('admin.kasir');
     Route::post('/admin/kasir', [KasirController::class, 'store'])->name('admin.kasir.store');
+    Route::get('/admin/kasir/{kode}/status', [KasirController::class, 'cekStatus'])->name('admin.kasir.status');
+    Route::post('/admin/kasir/{kode}/konfirmasi', [KasirController::class, 'konfirmasiManual'])->name('admin.kasir.konfirmasi');
+    Route::post('/admin/kasir/{kode}/regenerate-qris', [KasirController::class, 'regenerateQris'])->name('admin.kasir.regenerate_qris');
+    Route::post('/admin/kasir/{kode}/batal', [KasirController::class, 'batalkanPesanan'])->name('admin.kasir.batal');
 
     Route::get('/admin/promo', [PromoController::class, 'index'])
         ->name('admin.promo.index');

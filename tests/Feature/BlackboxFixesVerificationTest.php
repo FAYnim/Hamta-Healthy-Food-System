@@ -167,4 +167,126 @@ class BlackboxFixesVerificationTest extends TestCase
             'status_aktif' => false,
         ]);
     }
+
+    public function test_landing_page_displays_dynamic_testimonials_when_ratings_exist(): void
+    {
+        // Fallback statis tampil saat belum ada rating
+        $this->get(route('home'))
+            ->assertOk()
+            ->assertSee('Han Hyeong-jun');
+
+        $cabang = Cabang::first() ?? Cabang::create([
+            'nama_cabang' => 'Cabang Test',
+            'alamat' => 'Alamat Test',
+            'jam_buka' => '09:00:00',
+            'jam_tutup' => '21:00:00',
+            'layani_pickup' => true,
+        ]);
+
+        $pesanan = Pesanan::create([
+            'kode_pesanan' => 'HMT-TESTI-'.uniqid(),
+            'jenis' => 'online',
+            'nama_pelanggan' => 'Dewi Lestari',
+            'no_whatsapp' => '081234567891',
+            'metode_ambil' => 'pickup',
+            'id_cabang' => $cabang->id_cabang,
+            'ongkir' => 0,
+            'status_ongkir' => 'tidak_perlu',
+            'subtotal' => 30000,
+            'total_diskon' => 0,
+            'total_bayar' => 30000,
+            'metode_bayar' => 'qris',
+            'status_pembayaran' => 'terverifikasi',
+            'status_pesanan' => 'selesai',
+        ]);
+
+        Rating::create([
+            'id_pesanan' => $pesanan->id_pesanan,
+            'bintang' => 5,
+            'ulasan' => 'Sayurnya segar sekali dan pengemasan rapi!',
+        ]);
+
+        $this->get(route('home'))
+            ->assertOk()
+            ->assertSee('Dewi Lestari')
+            ->assertSee('Sayurnya segar sekali dan pengemasan rapi!')
+            ->assertSee('5.0 / 5.0 dari 1 ulasan pelanggan')
+            ->assertDontSee('Han Hyeong-jun');
+
+        // Tambah 3 ulasan lagi (total 4) -> carousel harus menjadi 2 slide (3 + 1)
+        foreach (['Andi', 'Budi', 'Citra'] as $idx => $nama) {
+            $p = Pesanan::create([
+                'kode_pesanan' => 'HMT-CAR-'.$idx.'-'.uniqid(),
+                'jenis' => 'online',
+                'nama_pelanggan' => $nama,
+                'no_whatsapp' => '08123456789'.$idx,
+                'metode_ambil' => 'pickup',
+                'id_cabang' => $cabang->id_cabang,
+                'ongkir' => 0,
+                'status_ongkir' => 'tidak_perlu',
+                'subtotal' => 25000,
+                'total_diskon' => 0,
+                'total_bayar' => 25000,
+                'metode_bayar' => 'qris',
+                'status_pembayaran' => 'terverifikasi',
+                'status_pesanan' => 'selesai',
+            ]);
+
+            Rating::create([
+                'id_pesanan' => $p->id_pesanan,
+                'bintang' => 5,
+                'ulasan' => 'Ulasan ke-'.($idx + 2).' sangat memuaskan.',
+            ]);
+        }
+
+        $this->get(route('home'))
+            ->assertOk()
+            ->assertSee('data-total-slides="2"', false)
+            ->assertSee('id="testimoni-prev"', false)
+            ->assertSee('id="testimoni-next"', false)
+            ->assertSee('Citra')
+            ->assertSee('Ulasan ke-4 sangat memuaskan.');
+    }
+
+    public function test_admin_pesanan_detail_displays_customer_rating_and_review(): void
+    {
+        $cabang = Cabang::first() ?? Cabang::create([
+            'nama_cabang' => 'Cabang Test',
+            'alamat' => 'Alamat Test',
+            'jam_buka' => '09:00:00',
+            'jam_tutup' => '21:00:00',
+            'layani_pickup' => true,
+        ]);
+
+        $pesanan = Pesanan::create([
+            'kode_pesanan' => 'HMT-ADM-'.uniqid(),
+            'jenis' => 'online',
+            'nama_pelanggan' => 'Rudi Hartono',
+            'no_whatsapp' => '081234567892',
+            'metode_ambil' => 'pickup',
+            'id_cabang' => $cabang->id_cabang,
+            'ongkir' => 0,
+            'status_ongkir' => 'tidak_perlu',
+            'subtotal' => 28000,
+            'total_diskon' => 0,
+            'total_bayar' => 28000,
+            'metode_bayar' => 'qris',
+            'status_pembayaran' => 'terverifikasi',
+            'status_pesanan' => 'selesai',
+        ]);
+
+        Rating::create([
+            'id_pesanan' => $pesanan->id_pesanan,
+            'bintang' => 4,
+            'ulasan' => 'Pelayanan cepat dan dressing wijennya enak.',
+        ]);
+
+        $this->withSession(['admin_id' => 1, 'admin_nama' => 'Admin Test']);
+
+        $this->get(route('admin.daftar_pesanan.show', $pesanan->id_pesanan))
+            ->assertOk()
+            ->assertSee('Rating &amp; Ulasan Pelanggan', false)
+            ->assertSee('4 / 5 Bintang')
+            ->assertSee('Pelayanan cepat dan dressing wijennya enak.');
+    }
 }

@@ -6,12 +6,16 @@ use App\Http\Controllers\Controller;
 use App\Models\Cabang;
 use App\Models\DetailPesanan;
 use App\Models\KomponenSalad;
+use App\Models\Pengaturan;
 use App\Models\Pesanan;
 use App\Models\Produk;
 use App\Models\Promo;
+use App\Services\MidtransService;
 use App\Services\PromoService;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
@@ -89,7 +93,9 @@ class KasirController extends Controller
         }
 
         // Bungkus proses simpan pesanan + detail dalam 1 transaksi DB (sama seperti checkout customer)
-        $pesanan = DB::transaction(function () use ($data, $id_admin, $idCabang) {
+        $isAjaxQris = $request->expectsJson() && $data['metode_bayar'] === 'qris';
+
+        $pesanan = DB::transaction(function () use ($data, $id_admin, $idCabang, $isAjaxQris) {
             // --- HITUNG ULANG HARGA DI BACKEND (sama seperti PesananController customer) ---
             // Kumpulkan id produk & id komponen dari keranjang supaya master cukup di-query 1x
             $produkIds = collect($data['cart'])->pluck('id_produk')->unique()->values();
@@ -183,11 +189,10 @@ class KasirController extends Controller
                 'subtotal' => round($subtotal, 2),
                 'total_diskon' => 0,
                 'total_bayar' => round($subtotal, 2),
-                'metode_bayar' => $data['metode_bayar'],
+                'metode_bayar' => $isAjaxQris ? 'midtrans' : $data['metode_bayar'],
                 'bukti_bayar' => null,
-                // BEDA dengan customer: pembayaran di kasir langsung diterima/diterima kasir,
-                // jadi langsung terverifikasi tanpa menunggu upload bukti bayar
-                'status_pembayaran' => 'terverifikasi',
+                // Pembayaran tunai / non-AJAX langsung terverifikasi; QRIS pop-up menunggu scan customer
+                'status_pembayaran' => $isAjaxQris ? 'pending' : 'terverifikasi',
                 'status_pesanan' => 'diproses',
                 'id_admin' => $id_admin,
             ]);
@@ -224,13 +229,192 @@ class KasirController extends Controller
             return $pesanan;
         });
 
-        // Nama promo yang terpakai, ditampilkan di pesan sukses biar kasir tahu diskonnya
+        $pesanan->refresh();
         $namaPromo = $pesanan->promo->pluck('nama_promo')->join(', ');
+
+        // Alur Pop-up QRIS Kasir (AJAX): buat QR dinamis Midtrans, atau fallback ke QRIS Statis
+        if ($isAjaxQris) {
+            return $this->siapkanResponQris($pesanan, $namaPromo);
+        }
 
         // Kembali ke halaman kasir dengan pesan sukses
         return redirect()->route('admin.kasir')
             ->with('success', 'Transaksi kasir tersimpan dengan kode pesanan '.$pesanan->kode_pesanan.'.'
                 .($namaPromo !== '' ? ' Promo terpakai: '.$namaPromo.'.' : ''));
+    }
+
+    /**
+     * Cek status pembayaran pesanan kasir (untuk polling pop-up QRIS).
+     */
+    public function cekStatus(string $kode): JsonResponse
+    {
+        $pesanan = Pesanan::where('jenis', 'kasir')
+            ->where('kode_pesanan', trim($kode))
+            ->firstOrFail();
+
+        $isExpired = $pesanan->batalkanJikaExpired();
+
+        return response()->json([
+            'ok' => true,
+            'kode_pesanan' => $pesanan->kode_pesanan,
+            'status_pembayaran' => $pesanan->status_pembayaran,
+            'status_pesanan' => $pesanan->status_pesanan,
+            'metode_bayar' => $pesanan->metode_bayar,
+            'total_bayar' => (float) $pesanan->total_bayar,
+            'qr_url' => $this->extractQrUrl($pesanan->midtrans_response ?? []),
+            'expiry_time' => $pesanan->midtrans_response['expiry_time'] ?? null,
+            'is_expired' => $isExpired || $pesanan->status_pembayaran === 'expired',
+        ]);
+    }
+
+    /**
+     * Konfirmasi pembayaran QRIS kasir secara manual (fallback statis / verifikasi kasir).
+     */
+    public function konfirmasiManual(string $kode): JsonResponse
+    {
+        $pesanan = Pesanan::where('jenis', 'kasir')
+            ->where('kode_pesanan', trim($kode))
+            ->firstOrFail();
+
+        $pesanan->update([
+            'status_pembayaran' => 'terverifikasi',
+            'status_pesanan' => $pesanan->status_pesanan === 'selesai' ? 'selesai' : 'diproses',
+        ]);
+
+        return response()->json([
+            'ok' => true,
+            'kode_pesanan' => $pesanan->kode_pesanan,
+            'status_pembayaran' => 'terverifikasi',
+            'status_pesanan' => $pesanan->status_pesanan,
+        ]);
+    }
+
+    /**
+     * Buat ulang QRIS Midtrans untuk pesanan kasir yang pending atau expired.
+     */
+    public function regenerateQris(string $kode): JsonResponse
+    {
+        $pesanan = Pesanan::where('jenis', 'kasir')
+            ->where('kode_pesanan', trim($kode))
+            ->firstOrFail();
+
+        if ($pesanan->status_pembayaran === 'terverifikasi') {
+            return response()->json([
+                'ok' => true,
+                'already_paid' => true,
+                'kode_pesanan' => $pesanan->kode_pesanan,
+                'status_pembayaran' => 'terverifikasi',
+            ]);
+        }
+
+        $namaPromo = $pesanan->promo->pluck('nama_promo')->join(', ');
+
+        return $this->siapkanResponQris($pesanan, $namaPromo);
+    }
+
+    /**
+     * Batalkan pesanan kasir yang masih menunggu pembayaran QRIS.
+     */
+    public function batalkanPesanan(string $kode): JsonResponse
+    {
+        $pesanan = Pesanan::where('jenis', 'kasir')
+            ->where('kode_pesanan', trim($kode))
+            ->firstOrFail();
+
+        if ($pesanan->status_pembayaran === 'terverifikasi') {
+            return response()->json([
+                'ok' => false,
+                'message' => 'Pesanan sudah lunas dan tidak dapat dibatalkan dari pop-up.',
+            ], 422);
+        }
+
+        $pesanan->update([
+            'status_pembayaran' => 'ditolak',
+            'status_pesanan' => 'batal',
+        ]);
+
+        return response()->json([
+            'ok' => true,
+            'kode_pesanan' => $pesanan->kode_pesanan,
+            'status_pembayaran' => 'ditolak',
+            'status_pesanan' => 'batal',
+        ]);
+    }
+
+    /**
+     * Panggil Midtrans Core API QRIS untuk pesanan kasir, dengan fallback ke QRIS Statis.
+     */
+    private function siapkanResponQris(Pesanan $pesanan, string $namaPromo = ''): JsonResponse
+    {
+        $grossAmount = (int) round((float) $pesanan->total_bayar);
+
+        try {
+            $midtransOrderId = $pesanan->kode_pesanan.'-'.time();
+            $charge = app(MidtransService::class)->chargeQris($midtransOrderId, $grossAmount);
+
+            $pesanan->update([
+                'metode_bayar' => 'midtrans',
+                'midtrans_order_id' => $midtransOrderId,
+                'midtrans_response' => $charge,
+                'status_pembayaran' => 'pending',
+                'status_pesanan' => 'diproses',
+            ]);
+
+            return response()->json([
+                'ok' => true,
+                'mode' => 'midtrans',
+                'kode_pesanan' => $pesanan->kode_pesanan,
+                'subtotal' => (float) $pesanan->subtotal,
+                'total_diskon' => (float) $pesanan->total_diskon,
+                'total_bayar' => (float) $pesanan->total_bayar,
+                'nama_promo' => $namaPromo,
+                'qr_url' => $this->extractQrUrl($charge),
+                'expiry_time' => $charge['expiry_time'] ?? null,
+                'status_pembayaran' => 'pending',
+            ]);
+        } catch (\Throwable $e) {
+            Log::warning('Midtrans QRIS kasir fallback ke QRIS statis: '.$e->getMessage(), [
+                'kode_pesanan' => $pesanan->kode_pesanan,
+            ]);
+
+            $pesanan->update([
+                'metode_bayar' => 'qris_statis',
+                'status_pembayaran' => 'menunggu_verifikasi',
+                'status_pesanan' => 'diproses',
+            ]);
+
+            $qrisStatis = Pengaturan::getQrisStatis();
+
+            return response()->json([
+                'ok' => true,
+                'mode' => 'qris_statis',
+                'kode_pesanan' => $pesanan->kode_pesanan,
+                'subtotal' => (float) $pesanan->subtotal,
+                'total_diskon' => (float) $pesanan->total_diskon,
+                'total_bayar' => (float) $pesanan->total_bayar,
+                'nama_promo' => $namaPromo,
+                'qris_statis_img' => $qrisStatis ? asset('storage/'.$qrisStatis) : null,
+                'status_pembayaran' => 'menunggu_verifikasi',
+                'fallback_message' => 'QRIS dinamis tidak dapat dijangkau. Menampilkan QRIS statis toko — klik Konfirmasi Lunas setelah customer membayar.',
+            ]);
+        }
+    }
+
+    private function extractQrUrl(array $response): ?string
+    {
+        if (! empty($response['qr_url'])) {
+            return $response['qr_url'];
+        }
+
+        if (! empty($response['actions']) && is_array($response['actions'])) {
+            foreach ($response['actions'] as $action) {
+                if (($action['name'] ?? '') === 'generate-qr-code' && ! empty($action['url'])) {
+                    return $action['url'];
+                }
+            }
+        }
+
+        return null;
     }
 
     // Generate kode pesanan unik untuk transaksi kasir (format sama dengan pesanan online)

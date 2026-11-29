@@ -355,9 +355,6 @@
                      data-bahan="{{ $menu->bahan ? $menu->bahan->pluck('nama_bahan')->implode(', ') : '' }}"
                      data-alergen="{{ $menu->bahan ? $menu->bahan->whereNotNull('keterangan')->map(fn($b) => $b->nama_bahan . ' (' . $b->keterangan . ')')->implode(', ') : '' }}">
                 <div class="product-thumb-wrap">
-                    @if ($menu->cabang)
-                        <span class="badge-cabang">Khusus {{ $menu->cabang->nama_cabang }}</span>
-                    @endif
                     @if ($menu->foto)
                         <img class="product-thumb-photo" src="{{ asset('storage/' . $menu->foto) }}" alt="{{ $menu->nama_produk }}" loading="lazy">
                     @else
@@ -371,9 +368,6 @@
                     <h3 class="product-name" title="{{ $menu->nama_produk }}">{{ $menu->nama_produk }}</h3>
                     <div class="product-price-row">
                         <span class="product-price">Rp {{ number_format($menu->harga_online, 0, ',', '.') }}</span>
-                        @if ($menu->cabang)
-                            <span class="product-cabang-tag" title="Hanya di Cabang {{ $menu->cabang->nama_cabang }}">📍 {{ $menu->cabang->nama_cabang }}</span>
-                        @endif
                     </div>
                 </div>
                 <div class="product-actions">
@@ -407,89 +401,247 @@
                 </h2>
             </div>
             <div class="flex items-center gap-1 text-amber-500 font-bold text-sm">
+                @php
+                    $bintang_ringkasan = ($jumlah_rating ?? 0) > 0 ? (int) round($rata_rating) : 5;
+                @endphp
                 <span class="flex items-center gap-0.5 text-amber-400">
-                    @for ($i = 0; $i < 5; $i++)
-                        <x-lucide-star class="w-4 h-4 fill-current text-amber-400" />
+                    @for ($i = 1; $i <= 5; $i++)
+                        <x-lucide-star class="w-4 h-4 {{ $i <= $bintang_ringkasan ? 'fill-current text-amber-400' : 'text-stone-300' }}" />
                     @endfor
                 </span>
-                <span class="text-[#010101] text-xs ml-1">4.9 / 5.0 dari 500+ porsi terjual</span>
+                @if (($jumlah_rating ?? 0) > 0)
+                    <span class="text-[#010101] text-xs ml-1">{{ number_format((float) $rata_rating, 1) }} / 5.0 dari {{ $jumlah_rating }} ulasan pelanggan</span>
+                @else
+                    <span class="text-[#010101] text-xs ml-1">4.9 / 5.0 dari 500+ porsi terjual</span>
+                @endif
             </div>
         </div>
 
-        <!-- Grid Testimoni 3 Kolom -->
-        <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
-            <!-- Testimoni 1 -->
-            <div class="bg-white rounded-2xl p-5 border border-emerald-100 shadow-sm flex flex-col justify-between">
-                <div>
-                    <div class="flex items-center justify-between mb-3">
-                        <div class="flex items-center gap-3">
-                            <div class="w-10 h-10 rounded-full bg-gradient-to-tr from-[#0B412B] to-[#65BD5E] text-white flex items-center justify-center font-bold text-sm">
-                                HH
-                            </div>
-                            <div>
-                                <h4 class="font-bold text-sm text-[#010101]">Han Hyeong-jun</h4>
-                            </div>
-                        </div>
-                        <span class="flex items-center gap-0.5 text-amber-400">
-                            @for ($i = 0; $i < 5; $i++)
-                                <x-lucide-star class="w-3.5 h-3.5 fill-current text-amber-400" />
-                            @endfor
-                        </span>
-                    </div>
-                    <p class="text-xs text-[#010101] leading-relaxed">
-                        "Saladnya juara! Bahan-bahannya super fresh dan garing banget waktu dikunyah. Dressing-nya pas gak enek. Fix jadi langganan makan siang sehat di kantor."
-                    </p>
-                </div>
-            </div>
+        <!-- Carousel Testimoni 3 Kolom per Slide -->
+        @if (isset($testimonis) && $testimonis->isNotEmpty())
+            @php
+                $avatar_gradients = [
+                    'from-[#0B412B] to-[#65BD5E]',
+                    'from-[#0B412B] to-[#72bbcc]',
+                    'from-[#65BD5E] to-emerald-700',
+                ];
+                $testimoni_slides = $testimonis->chunk(3)->values();
+                $total_slides = $testimoni_slides->count();
+            @endphp
 
-            <!-- Testimoni 2 -->
-            <div class="bg-white rounded-2xl p-5 border border-emerald-100 shadow-sm flex flex-col justify-between">
-                <div>
-                    <div class="flex items-center justify-between mb-3">
-                        <div class="flex items-center gap-3">
-                            <div class="w-10 h-10 rounded-full bg-gradient-to-tr from-[#0B412B] to-[#72bbcc] text-white flex items-center justify-center font-bold text-sm">
-                                SK
+            <div class="relative" id="testimoni-carousel" data-total-slides="{{ $total_slides }}">
+                <div class="overflow-hidden">
+                    <div id="testimoni-track" class="flex transition-transform duration-500 ease-out">
+                        @foreach ($testimoni_slides as $slide_index => $slide_items)
+                            <div class="w-full shrink-0 grid grid-cols-1 md:grid-cols-3 gap-6">
+                                @foreach ($slide_items as $testimoni)
+                                    @php
+                                        $global_index = ($slide_index * 3) + $loop->index;
+                                        $nama_pelanggan = trim((string) ($testimoni->pesanan?->nama_pelanggan ?: 'Pelanggan Hamta'));
+                                        $inisial = collect(preg_split('/\s+/', $nama_pelanggan))
+                                            ->filter()
+                                            ->take(2)
+                                            ->map(fn ($kata) => mb_strtoupper(mb_substr($kata, 0, 1)))
+                                            ->implode('') ?: 'PH';
+                                        $gradient_class = $avatar_gradients[$global_index % count($avatar_gradients)];
+                                    @endphp
+                                    <div class="bg-white rounded-2xl p-5 border border-emerald-100 shadow-sm flex flex-col justify-between">
+                                        <div>
+                                            <div class="flex items-center justify-between mb-3">
+                                                <div class="flex items-center gap-3">
+                                                    <div class="w-10 h-10 rounded-full bg-gradient-to-tr {{ $gradient_class }} text-white flex items-center justify-center font-bold text-sm shrink-0">
+                                                        {{ $inisial }}
+                                                    </div>
+                                                    <div>
+                                                        <h4 class="font-bold text-sm text-[#010101]">{{ $nama_pelanggan }}</h4>
+                                                    </div>
+                                                </div>
+                                                <span class="flex items-center gap-0.5 text-amber-400 shrink-0">
+                                                    @for ($i = 1; $i <= 5; $i++)
+                                                        <x-lucide-star class="w-3.5 h-3.5 {{ $i <= $testimoni->bintang ? 'fill-current text-amber-400' : 'text-stone-300' }}" />
+                                                    @endfor
+                                                </span>
+                                            </div>
+                                            <p class="text-xs text-[#010101] leading-relaxed">
+                                                "{{ $testimoni->ulasan }}"
+                                            </p>
+                                        </div>
+                                    </div>
+                                @endforeach
                             </div>
-                            <div>
-                                <h4 class="font-bold text-sm text-[#010101]">Siti Khadijah</h4>
-                            </div>
-                        </div>
-                        <span class="flex items-center gap-0.5 text-amber-400">
-                            @for ($i = 0; $i < 5; $i++)
-                                <x-lucide-star class="w-3.5 h-3.5 fill-current text-amber-400" />
-                            @endfor
-                        </span>
+                        @endforeach
                     </div>
-                    <p class="text-xs text-[#010101] leading-relaxed">
-                        "Fitur kreasikan saladnya ngebantu banget! Saya yang lagi diet defisit kalori bisa atur takaran sayur dan protein sendiri tanpa takut kebanyakan saus."
-                    </p>
                 </div>
-            </div>
 
-            <!-- Testimoni 3 -->
-            <div class="bg-white rounded-2xl p-5 border border-emerald-100 shadow-sm flex flex-col justify-between">
-                <div>
-                    <div class="flex items-center justify-between mb-3">
-                        <div class="flex items-center gap-3">
-                            <div class="w-10 h-10 rounded-full bg-gradient-to-tr from-[#65BD5E] to-emerald-700 text-white flex items-center justify-center font-bold text-sm">
-                                RA
-                            </div>
-                            <div>
-                                <h4 class="font-bold text-sm text-[#010101]">Rian Anggoro</h4>
-                            </div>
-                        </div>
-                        <span class="flex items-center gap-0.5 text-amber-400">
-                            @for ($i = 0; $i < 5; $i++)
-                                <x-lucide-star class="w-3.5 h-3.5 fill-current text-amber-400" />
+                @if ($total_slides > 1)
+                    <div class="flex items-center justify-between mt-6">
+                        <div class="flex items-center gap-2" id="testimoni-dots">
+                            @for ($s = 0; $s < $total_slides; $s++)
+                                <button type="button"
+                                        data-slide="{{ $s }}"
+                                        aria-label="Slide testimoni {{ $s + 1 }}"
+                                        class="testimoni-dot h-2.5 rounded-full transition-all cursor-pointer {{ $s === 0 ? 'w-7 bg-[#0B412B]' : 'w-2.5 bg-emerald-200 hover:bg-emerald-300' }}">
+                                </button>
                             @endfor
-                        </span>
+                        </div>
+
+                        <div class="flex items-center gap-2">
+                            <button type="button"
+                                    id="testimoni-prev"
+                                    aria-label="Testimoni sebelumnya"
+                                    class="w-9 h-9 rounded-full border border-emerald-200 bg-white text-[#0B412B] hover:bg-[#0B412B] hover:text-white transition flex items-center justify-center shadow-xs cursor-pointer">
+                                <x-lucide-chevron-left class="w-4 h-4" />
+                            </button>
+                            <button type="button"
+                                    id="testimoni-next"
+                                    aria-label="Testimoni berikutnya"
+                                    class="w-9 h-9 rounded-full border border-emerald-200 bg-white text-[#0B412B] hover:bg-[#0B412B] hover:text-white transition flex items-center justify-center shadow-xs cursor-pointer">
+                                <x-lucide-chevron-right class="w-4 h-4" />
+                            </button>
+                        </div>
                     </div>
-                    <p class="text-xs text-[#010101] leading-relaxed">
-                        "Chicken sandwich-nya padat dan ngenyangin! Harganya masuk akal banget untuk kualitas bahan fresh kayak gini. Checkout di website juga cepet langsung scan QRIS."
-                    </p>
+
+                    <script>
+                        (function () {
+                            var carousel = document.getElementById('testimoni-carousel');
+                            var track = document.getElementById('testimoni-track');
+                            var prevBtn = document.getElementById('testimoni-prev');
+                            var nextBtn = document.getElementById('testimoni-next');
+                            var dots = document.querySelectorAll('.testimoni-dot');
+                            if (!carousel || !track) return;
+
+                            var totalSlides = parseInt(carousel.dataset.totalSlides || '1', 10);
+                            var currentSlide = 0;
+                            var autoPlayTimer = null;
+
+                            function goToSlide(index) {
+                                currentSlide = (index + totalSlides) % totalSlides;
+                                track.style.transform = 'translateX(-' + (currentSlide * 100) + '%)';
+                                dots.forEach(function (dot, idx) {
+                                    if (idx === currentSlide) {
+                                        dot.className = 'testimoni-dot h-2.5 rounded-full transition-all cursor-pointer w-7 bg-[#0B412B]';
+                                    } else {
+                                        dot.className = 'testimoni-dot h-2.5 rounded-full transition-all cursor-pointer w-2.5 bg-emerald-200 hover:bg-emerald-300';
+                                    }
+                                });
+                            }
+
+                            function startAutoPlay() {
+                                stopAutoPlay();
+                                autoPlayTimer = setInterval(function () {
+                                    goToSlide(currentSlide + 1);
+                                }, 5000);
+                            }
+
+                            function stopAutoPlay() {
+                                if (autoPlayTimer) {
+                                    clearInterval(autoPlayTimer);
+                                    autoPlayTimer = null;
+                                }
+                            }
+
+                            if (prevBtn) {
+                                prevBtn.addEventListener('click', function () {
+                                    goToSlide(currentSlide - 1);
+                                    startAutoPlay();
+                                });
+                            }
+                            if (nextBtn) {
+                                nextBtn.addEventListener('click', function () {
+                                    goToSlide(currentSlide + 1);
+                                    startAutoPlay();
+                                });
+                            }
+                            dots.forEach(function (dot) {
+                                dot.addEventListener('click', function () {
+                                    goToSlide(parseInt(dot.dataset.slide || '0', 10));
+                                    startAutoPlay();
+                                });
+                            });
+
+                            carousel.addEventListener('mouseenter', stopAutoPlay);
+                            carousel.addEventListener('mouseleave', startAutoPlay);
+                            startAutoPlay();
+                        })();
+                    </script>
+                @endif
+            </div>
+        @else
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+                <!-- Fallback Statis jika belum ada ulasan dari database -->
+                <!-- Testimoni 1 -->
+                <div class="bg-white rounded-2xl p-5 border border-emerald-100 shadow-sm flex flex-col justify-between">
+                    <div>
+                        <div class="flex items-center justify-between mb-3">
+                            <div class="flex items-center gap-3">
+                                <div class="w-10 h-10 rounded-full bg-gradient-to-tr from-[#0B412B] to-[#65BD5E] text-white flex items-center justify-center font-bold text-sm">
+                                    HH
+                                </div>
+                                <div>
+                                    <h4 class="font-bold text-sm text-[#010101]">Han Hyeong-jun</h4>
+                                </div>
+                            </div>
+                            <span class="flex items-center gap-0.5 text-amber-400">
+                                @for ($i = 0; $i < 5; $i++)
+                                    <x-lucide-star class="w-3.5 h-3.5 fill-current text-amber-400" />
+                                @endfor
+                            </span>
+                        </div>
+                        <p class="text-xs text-[#010101] leading-relaxed">
+                            "Saladnya juara! Bahan-bahannya super fresh dan garing banget waktu dikunyah. Dressing-nya pas gak enek. Fix jadi langganan makan siang sehat di kantor."
+                        </p>
+                    </div>
+                </div>
+
+                <!-- Testimoni 2 -->
+                <div class="bg-white rounded-2xl p-5 border border-emerald-100 shadow-sm flex flex-col justify-between">
+                    <div>
+                        <div class="flex items-center justify-between mb-3">
+                            <div class="flex items-center gap-3">
+                                <div class="w-10 h-10 rounded-full bg-gradient-to-tr from-[#0B412B] to-[#72bbcc] text-white flex items-center justify-center font-bold text-sm">
+                                    SK
+                                </div>
+                                <div>
+                                    <h4 class="font-bold text-sm text-[#010101]">Siti Khadijah</h4>
+                                </div>
+                            </div>
+                            <span class="flex items-center gap-0.5 text-amber-400">
+                                @for ($i = 0; $i < 5; $i++)
+                                    <x-lucide-star class="w-3.5 h-3.5 fill-current text-amber-400" />
+                                @endfor
+                            </span>
+                        </div>
+                        <p class="text-xs text-[#010101] leading-relaxed">
+                            "Fitur kreasikan saladnya ngebantu banget! Saya yang lagi diet defisit kalori bisa atur takaran sayur dan protein sendiri tanpa takut kebanyakan saus."
+                        </p>
+                    </div>
+                </div>
+
+                <!-- Testimoni 3 -->
+                <div class="bg-white rounded-2xl p-5 border border-emerald-100 shadow-sm flex flex-col justify-between">
+                    <div>
+                        <div class="flex items-center justify-between mb-3">
+                            <div class="flex items-center gap-3">
+                                <div class="w-10 h-10 rounded-full bg-gradient-to-tr from-[#65BD5E] to-emerald-700 text-white flex items-center justify-center font-bold text-sm">
+                                    RA
+                                </div>
+                                <div>
+                                    <h4 class="font-bold text-sm text-[#010101]">Rian Anggoro</h4>
+                                </div>
+                            </div>
+                            <span class="flex items-center gap-0.5 text-amber-400">
+                                @for ($i = 0; $i < 5; $i++)
+                                    <x-lucide-star class="w-3.5 h-3.5 fill-current text-amber-400" />
+                                @endfor
+                            </span>
+                        </div>
+                        <p class="text-xs text-[#010101] leading-relaxed">
+                            "Chicken sandwich-nya padat dan ngenyangin! Harganya masuk akal banget untuk kualitas bahan fresh kayak gini. Checkout di website juga cepet langsung scan QRIS."
+                        </p>
+                    </div>
                 </div>
             </div>
-        </div>
+        @endif
     </section>
 </div>
 @include('customer.partials.modal-detail-menu')
