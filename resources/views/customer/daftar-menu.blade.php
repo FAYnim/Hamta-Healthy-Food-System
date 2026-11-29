@@ -709,9 +709,6 @@
                      data-bahan="{{ $menu->bahan ? $menu->bahan->pluck('nama_bahan')->implode(', ') : '' }}"
                      data-alergen="{{ $menu->bahan ? $menu->bahan->whereNotNull('keterangan')->map(fn($b) => $b->nama_bahan . ' (' . $b->keterangan . ')')->implode(', ') : '' }}">
                 <div class="product-thumb-wrap">
-                    @if ($menu->cabang)
-                        <span class="badge-cabang">Khusus {{ $menu->cabang->nama_cabang }}</span>
-                    @endif
                     @if ($menu->foto)
                         <img class="product-thumb-photo" src="{{ asset('storage/' . $menu->foto) }}" alt="{{ $menu->nama_produk }}" loading="lazy">
                     @else
@@ -725,9 +722,6 @@
                     <h3 class="product-name" title="{{ $menu->nama_produk }}">{{ $menu->nama_produk }}</h3>
                     <div class="product-price-row">
                         <span class="product-price">Rp {{ number_format($menu->harga_online, 0, ',', '.') }}</span>
-                        @if ($menu->cabang)
-                            <span class="product-cabang-tag" title="Hanya di Cabang {{ $menu->cabang->nama_cabang }}">📍 {{ $menu->cabang->nama_cabang }}</span>
-                        @endif
                     </div>
                 </div>
                 <div class="product-actions">
@@ -759,9 +753,6 @@
                          data-bahan="{{ $menu->bahan ? $menu->bahan->pluck('nama_bahan')->implode(', ') : '' }}"
                          data-alergen="{{ $menu->bahan ? $menu->bahan->whereNotNull('keterangan')->map(fn($b) => $b->nama_bahan . ' (' . $b->keterangan . ')')->implode(', ') : '' }}">
                     <div class="product-thumb-wrap">
-                        @if ($menu->cabang)
-                            <span class="badge-cabang">Khusus {{ $menu->cabang->nama_cabang }}</span>
-                        @endif
                         @if ($menu->foto)
                             <img class="product-thumb-photo" src="{{ asset('storage/' . $menu->foto) }}" alt="{{ $menu->nama_produk }}" loading="lazy">
                         @else
@@ -775,9 +766,6 @@
                         <h3 class="product-name" title="{{ $menu->nama_produk }}">{{ $menu->nama_produk }}</h3>
                         <div class="product-price-row">
                             <span class="product-price">Rp {{ number_format($menu->harga_online, 0, ',', '.') }}</span>
-                            @if ($menu->cabang)
-                                <span class="product-cabang-tag" title="Hanya di Cabang {{ $menu->cabang->nama_cabang }}">📍 {{ $menu->cabang->nama_cabang }}</span>
-                            @endif
                         </div>
                     </div>
                     <div class="product-actions">
