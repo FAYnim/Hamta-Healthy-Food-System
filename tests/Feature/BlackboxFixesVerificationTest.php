@@ -283,10 +283,10 @@ class BlackboxFixesVerificationTest extends TestCase
 
         $this->withSession(['admin_id' => 1, 'admin_nama' => 'Admin Test']);
 
-        $this->get(route('admin.daftar_pesanan.show', $pesanan->id_pesanan))
+        $this->getJson(route('admin.daftar_pesanan.show', $pesanan->id_pesanan))
             ->assertOk()
-            ->assertSee('Rating &amp; Ulasan Pelanggan', false)
-            ->assertSee('4 / 5 Bintang')
-            ->assertSee('Pelayanan cepat dan dressing wijennya enak.');
+            ->assertJsonPath('ok', true)
+            ->assertJsonPath('pesanan.rating.bintang', 4)
+            ->assertJsonPath('pesanan.rating.ulasan', 'Pelayanan cepat dan dressing wijennya enak.');
     }
 }

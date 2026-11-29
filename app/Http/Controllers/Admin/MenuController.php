@@ -9,10 +9,12 @@ use App\Models\Produk;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\Rule;
+use Inertia\Inertia;
+use Inertia\Response;
 
 class MenuController extends Controller
 {
-    public function index(Request $request)
+    public function index(Request $request): Response
     {
         $tab = in_array($request->tab, ['produk', 'komponen', 'bahan'], true)
             ? $request->tab
@@ -35,29 +37,57 @@ class MenuController extends Controller
             ->when($cari !== null, fn ($q) => $q->where('nama_produk', 'like', "%{$cari}%"))
             ->orderBy('nama_produk')
             ->paginate(10)
-            ->withQueryString();
+            ->withQueryString()
+            ->through(fn (Produk $item): array => [
+                'id_produk' => $item->id_produk,
+                'nama_produk' => $item->nama_produk,
+                'deskripsi' => $item->deskripsi,
+                'kategori' => $item->kategori,
+                'harga_offline' => (float) $item->harga_offline,
+                'bisa_dikustom' => (bool) $item->bisa_dikustom,
+                'status_aktif' => (bool) $item->status_aktif,
+                'foto_url' => $item->foto ? asset('storage/'.$item->foto) : null,
+            ]);
 
         $komponen = KomponenSalad::with('bahan')
             ->orderBy('jenis')
             ->orderBy('nama_komponen')
-            ->get();
+            ->get()
+            ->map(fn (KomponenSalad $k): array => [
+                'id_komponen' => $k->id_komponen,
+                'nama_komponen' => $k->nama_komponen,
+                'jenis' => $k->jenis,
+                'harga_tambahan' => (float) $k->harga_tambahan,
+                'status_aktif' => (bool) $k->status_aktif,
+                'bahan_names' => $k->bahan->pluck('nama_bahan')->values()->all(),
+            ])
+            ->values();
 
-        $bahan = Bahan::orderBy('nama_bahan')->get();
+        $bahan = Bahan::with(['produk', 'komponenSalad'])
+            ->orderBy('nama_bahan')
+            ->get()
+            ->map(fn (Bahan $b): array => [
+                'id_bahan' => $b->id_bahan,
+                'nama_bahan' => $b->nama_bahan,
+                'keterangan' => $b->keterangan,
+                'produk_names' => $b->produk->pluck('nama_produk')->values()->all(),
+                'komponen_names' => $b->komponenSalad->pluck('nama_komponen')->values()->all(),
+            ])
+            ->values();
 
-        return view('admin.kelola_menu', [
+        return Inertia::render('admin/kelola_menu', [
             'produk' => $produk,
             'kategori' => $kategori,
             'cari' => $cari,
             'tab' => $tab,
             'komponen' => $komponen,
             'bahan' => $bahan,
+            'tab_counts' => [
+                'produk' => $produk->total(),
+                'komponen' => $komponen->count(),
+                'bahan' => $bahan->count(),
+            ],
         ]);
-    }
-
-    public function create()
-    {
-        // Tampilkan form tambah produk baru
-        return view('admin.menu.create');
     }
 
     public function store(Request $request)
@@ -94,14 +124,6 @@ class MenuController extends Controller
 
         return redirect()->route('admin.kelola_menu')
             ->with('success', 'Menu "'.$data['nama_produk'].'" berhasil ditambahkan.');
-    }
-
-    public function edit($id)
-    {
-        // Ambil 1 produk untuk diisi ke form edit
-        $produk = Produk::findOrFail($id);
-
-        return view('admin.menu.edit', ['produk' => $produk]);
     }
 
     public function update(Request $request, $id)

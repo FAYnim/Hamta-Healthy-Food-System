@@ -8,20 +8,42 @@ use App\Models\Pengaturan;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
-use Illuminate\View\View;
+use Inertia\Inertia;
+use Inertia\Response;
 
 class PengaturanController extends Controller
 {
-    public function index(): View
+    public function index(): Response
     {
         $pengaturan = Pengaturan::firstOrCreate([], [
             'whatsapp' => '+6285812345678',
             'instagram' => '@hamta.sby',
         ]);
 
-        return view('admin.pengaturan', [
-            'pengaturan' => $pengaturan,
-            'cabang' => Cabang::orderBy('nama_cabang')->get(),
+        $cabang = Cabang::orderBy('nama_cabang')
+            ->get()
+            ->map(fn (Cabang $item): array => [
+                'id_cabang' => $item->id_cabang,
+                'nama_cabang' => $item->nama_cabang,
+                'alamat' => $item->alamat,
+                'jam_buka' => substr((string) $item->jam_buka, 0, 5),
+                'jam_tutup' => substr((string) $item->jam_tutup, 0, 5),
+                'jam_buka_weekend' => $item->jam_buka_weekend ? substr((string) $item->jam_buka_weekend, 0, 5) : '',
+                'jam_tutup_weekend' => $item->jam_tutup_weekend ? substr((string) $item->jam_tutup_weekend, 0, 5) : '',
+                'layani_pickup' => (bool) $item->layani_pickup,
+                'layani_dinein' => (bool) $item->layani_dinein,
+            ])
+            ->values();
+
+        return Inertia::render('admin/pengaturan', [
+            'pengaturan' => [
+                'logo_url' => $pengaturan->logo ? Storage::url($pengaturan->logo) : null,
+                'qris_statis_url' => $pengaturan->qris_statis ? Storage::url($pengaturan->qris_statis) : null,
+                'whatsapp' => $pengaturan->whatsapp ?? '',
+                'instagram' => $pengaturan->instagram ?? '',
+                'tarif_ongkir' => (float) ($pengaturan->tarif_ongkir ?? 2000),
+            ],
+            'cabang' => $cabang,
         ]);
     }
 

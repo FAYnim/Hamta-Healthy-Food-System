@@ -8,6 +8,8 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
+use Inertia\Inertia;
+use Inertia\Support\Header;
 
 class AuthController extends Controller
 {
@@ -104,6 +106,12 @@ class AuthController extends Controller
         $request->session()->forget(['admin_id', 'admin_nama']);
         $request->session()->invalidate();
         $request->session()->regenerateToken();
+
+        if ($request->header(Header::INERTIA)) {
+            $request->session()->flash('success', 'Anda sudah keluar dari akun admin.');
+
+            return Inertia::location(route('admin.login'));
+        }
 
         return redirect()->route('admin.login')
             ->with('success', 'Anda sudah keluar dari akun admin.');
