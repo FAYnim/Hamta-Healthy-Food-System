@@ -144,6 +144,10 @@ Route::middleware('admin.auth')->group(function () {
 
     Route::get('/admin/kasir', [KasirController::class, 'index'])->name('admin.kasir');
     Route::post('/admin/kasir', [KasirController::class, 'store'])->name('admin.kasir.store');
+    Route::get('/admin/kasir/{kode}/status', [KasirController::class, 'cekStatus'])->name('admin.kasir.status');
+    Route::post('/admin/kasir/{kode}/konfirmasi', [KasirController::class, 'konfirmasiManual'])->name('admin.kasir.konfirmasi');
+    Route::post('/admin/kasir/{kode}/regenerate-qris', [KasirController::class, 'regenerateQris'])->name('admin.kasir.regenerate_qris');
+    Route::post('/admin/kasir/{kode}/batal', [KasirController::class, 'batalkanPesanan'])->name('admin.kasir.batal');
 
     Route::get('/admin/promo', [PromoController::class, 'index'])
         ->name('admin.promo.index');

@@ -3,6 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="csrf-token" content="{{ csrf_token() }}">
     <title>Kasir - Hamta Healthy Food</title>
     @include('partials.favicon')
 
@@ -60,6 +61,8 @@
                     </ul>
                 </div>
             @endif
+
+            <div id="kasir-ajax-alert" class="hidden text-sm rounded-xl px-4 py-3 mb-4"></div>
 
             <!-- 2 Columns Layout: Menu Catalog & Shopping Cart -->
             <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
@@ -411,6 +414,108 @@
                 </div>
                 <p id="kasir-custom-hint" class="text-xs text-hamta-gray mt-2 text-right">Pilih salad dasar dan minimal satu komponen.</p>
             @endif
+        </div>
+    </div>
+
+    <!-- ========================================== -->
+    <!-- MODAL POP-UP PEMBAYARAN QRIS KASIR          -->
+    <!-- ========================================== -->
+    <div
+        id="kasir-qris-modal"
+        class="fixed inset-0 z-50 hidden flex items-center justify-center p-4"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="judul-kasir-qris"
+        data-base-url="{{ route('admin.kasir') }}"
+    >
+        <div class="absolute inset-0 bg-black/50 backdrop-blur-[1px]"></div>
+
+        <div class="relative w-full max-w-[440px] bg-white rounded-2xl shadow-2xl p-6 max-h-[calc(100vh-2rem)] overflow-y-auto">
+            <!-- Header -->
+            <div class="flex items-start justify-between gap-3 mb-4">
+                <div>
+                    <h3 id="judul-kasir-qris" class="text-lg font-bold text-hamta-black">Pembayaran QRIS</h3>
+                    <p class="text-xs text-hamta-gray mt-0.5">
+                        Kode Pesanan: <span id="kasir-qris-kode" class="font-bold text-hamta-black">-</span>
+                    </p>
+                </div>
+                <span id="kasir-qris-status-badge" class="inline-flex items-center gap-1.5 text-xs font-bold px-3 py-1 rounded-full bg-amber-100 text-amber-800 shrink-0">
+                    Menunggu Pembayaran
+                </span>
+            </div>
+
+            <!-- Total Bayar -->
+            <div class="rounded-xl bg-hamta-cream/70 border border-stone-200 px-4 py-3 text-center mb-4">
+                <p class="text-xs font-semibold text-hamta-gray uppercase tracking-wide">Total Tagihan</p>
+                <p id="kasir-qris-total" class="text-2xl sm:text-3xl font-extrabold text-hamta-black mt-0.5">Rp 0</p>
+                <p id="kasir-qris-promo" class="hidden text-xs font-semibold text-hamta-green mt-1"></p>
+            </div>
+
+            <!-- Fallback Notice -->
+            <div id="kasir-qris-fallback-msg" class="hidden bg-amber-50 border border-amber-200 text-amber-800 text-xs rounded-xl px-3.5 py-2.5 mb-4"></div>
+
+            <!-- QR Image Container -->
+            <div id="kasir-qris-img-wrap" class="flex flex-col items-center justify-center bg-white border-2 border-hamta-green rounded-2xl p-4 mb-4">
+                <img
+                    id="kasir-qris-img"
+                    src=""
+                    alt="QR Code Pembayaran QRIS"
+                    class="w-60 h-60 object-contain rounded-lg"
+                >
+                <p class="text-xs text-hamta-gray mt-2 text-center">
+                    Tunjukkan QR ini ke customer untuk di-scan via e-wallet / m-banking.
+                </p>
+                <p id="kasir-qris-countdown-wrap" class="hidden text-xs font-semibold text-hamta-black mt-1.5">
+                    Berlaku selama <span id="kasir-qris-countdown" class="text-hamta-red font-bold">15:00</span>
+                </p>
+            </div>
+
+            <!-- Expired State -->
+            <div id="kasir-qris-expired-box" class="hidden rounded-2xl border-2 border-dashed border-hamta-red/60 bg-hamta-red/5 p-5 text-center mb-4">
+                <p class="text-sm font-bold text-[#a13c3c]">QRIS Kedaluwarsa</p>
+                <p class="text-xs text-hamta-gray mt-1 mb-3">Batas waktu pembayaran telah habis. Buat ulang QRIS untuk melanjutkan.</p>
+                <button
+                    type="button"
+                    id="kasir-qris-regenerate"
+                    class="bg-hamta-green hover:bg-[#58a851] text-white font-bold text-sm px-5 py-2.5 rounded-xl transition"
+                >
+                    Buat Ulang QRIS
+                </button>
+            </div>
+
+            <!-- Paid State -->
+            <div id="kasir-qris-paid-box" class="hidden rounded-2xl border-2 border-hamta-green bg-hamta-green/10 p-5 text-center mb-4">
+                <div class="w-12 h-12 rounded-full bg-hamta-green text-white flex items-center justify-center mx-auto mb-2.5">
+                    <x-lucide-check class="w-6 h-6" />
+                </div>
+                <p class="text-base font-bold text-[#2f6b2a]">Pembayaran Berhasil!</p>
+                <p class="text-xs text-hamta-gray mt-1 mb-4">Transaksi kasir sudah terverifikasi dan masuk daftar pesanan.</p>
+                <button
+                    type="button"
+                    id="kasir-qris-done"
+                    class="w-full bg-hamta-green hover:bg-[#58a851] text-white font-bold text-sm px-5 py-3 rounded-xl transition"
+                >
+                    Selesai &amp; Transaksi Baru
+                </button>
+            </div>
+
+            <!-- Action Buttons (Pending State) -->
+            <div id="kasir-qris-actions" class="flex flex-col sm:flex-row gap-2.5 pt-2 border-t border-stone-200">
+                <button
+                    type="button"
+                    id="kasir-qris-cancel"
+                    class="sm:w-1/2 bg-[#E5E5E5] hover:bg-[#d9d9d9] text-hamta-black font-bold text-sm px-4 py-2.5 rounded-xl transition"
+                >
+                    Batalkan Pesanan
+                </button>
+                <button
+                    type="button"
+                    id="kasir-qris-confirm-manual"
+                    class="sm:w-1/2 bg-hamta-green hover:bg-[#58a851] text-white font-bold text-sm px-4 py-2.5 rounded-xl transition"
+                >
+                    Konfirmasi Lunas
+                </button>
+            </div>
         </div>
     </div>
 

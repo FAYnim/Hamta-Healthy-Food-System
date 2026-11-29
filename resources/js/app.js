@@ -392,12 +392,321 @@ if (root) {
         });
     }
 
-    form.addEventListener('submit', (e) => {
+    const ajaxAlert = document.getElementById('kasir-ajax-alert');
+    const qrisModal = document.getElementById('kasir-qris-modal');
+    const qrisKodeEl = document.getElementById('kasir-qris-kode');
+    const qrisStatusBadge = document.getElementById('kasir-qris-status-badge');
+    const qrisTotalEl = document.getElementById('kasir-qris-total');
+    const qrisPromoEl = document.getElementById('kasir-qris-promo');
+    const qrisFallbackMsg = document.getElementById('kasir-qris-fallback-msg');
+    const qrisImgWrap = document.getElementById('kasir-qris-img-wrap');
+    const qrisImg = document.getElementById('kasir-qris-img');
+    const qrisCountdownWrap = document.getElementById('kasir-qris-countdown-wrap');
+    const qrisCountdownEl = document.getElementById('kasir-qris-countdown');
+    const qrisExpiredBox = document.getElementById('kasir-qris-expired-box');
+    const qrisRegenerateBtn = document.getElementById('kasir-qris-regenerate');
+    const qrisPaidBox = document.getElementById('kasir-qris-paid-box');
+    const qrisDoneBtn = document.getElementById('kasir-qris-done');
+    const qrisActions = document.getElementById('kasir-qris-actions');
+    const qrisCancelBtn = document.getElementById('kasir-qris-cancel');
+    const qrisConfirmBtn = document.getElementById('kasir-qris-confirm-manual');
+
+    const csrfToken = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || '';
+    const kasirBaseUrl = qrisModal?.dataset.baseUrl || '/admin/kasir';
+
+    let activeQrisKode = null;
+    let qrisPollTimer = null;
+    let qrisCountdownTimer = null;
+
+    function showAjaxAlert(type, message) {
+        if (!ajaxAlert) return;
+        ajaxAlert.textContent = message;
+        ajaxAlert.className = type === 'success'
+            ? 'bg-[#65BD5E]/15 border border-[#65BD5E]/40 text-[#2f6b2a] text-sm font-semibold rounded-xl px-4 py-3 mb-4'
+            : 'bg-[#E05C5C]/15 border border-[#E05C5C]/40 text-[#a13c3c] text-sm font-semibold rounded-xl px-4 py-3 mb-4';
+    }
+
+    function clearAjaxAlert() {
+        if (!ajaxAlert) return;
+        ajaxAlert.className = 'hidden text-sm rounded-xl px-4 py-3 mb-4';
+        ajaxAlert.textContent = '';
+    }
+
+    function stopQrisTimers() {
+        if (qrisPollTimer) {
+            clearInterval(qrisPollTimer);
+            qrisPollTimer = null;
+        }
+        if (qrisCountdownTimer) {
+            clearInterval(qrisCountdownTimer);
+            qrisCountdownTimer = null;
+        }
+    }
+
+    function resetKasirForm() {
+        cart.length = 0;
+        updateCartUI();
+        const namaInput = document.getElementById('nama_pelanggan');
+        const waInput = document.getElementById('no_whatsapp');
+        if (namaInput) namaInput.value = '';
+        if (waInput) waInput.value = '';
+    }
+
+    function setQrisPaidState(kode) {
+        stopQrisTimers();
+        qrisStatusBadge.textContent = 'Lunas';
+        qrisStatusBadge.className = 'inline-flex items-center gap-1.5 text-xs font-bold px-3 py-1 rounded-full bg-[#65BD5E]/20 text-[#2f6b2a] shrink-0';
+        qrisImgWrap.classList.add('hidden');
+        qrisExpiredBox.classList.add('hidden');
+        qrisFallbackMsg.classList.add('hidden');
+        qrisActions.classList.add('hidden');
+        qrisPaidBox.classList.remove('hidden');
+        resetKasirForm();
+        showAjaxAlert('success', `Transaksi kasir ${kode} berhasil dibayar via QRIS.`);
+    }
+
+    function setQrisExpiredState() {
+        stopQrisTimers();
+        qrisStatusBadge.textContent = 'Kedaluwarsa';
+        qrisStatusBadge.className = 'inline-flex items-center gap-1.5 text-xs font-bold px-3 py-1 rounded-full bg-[#E05C5C]/15 text-[#a13c3c] shrink-0';
+        qrisImgWrap.classList.add('hidden');
+        qrisPaidBox.classList.add('hidden');
+        qrisExpiredBox.classList.remove('hidden');
+        qrisActions.classList.remove('hidden');
+    }
+
+    function startQrisCountdown(expiryTime) {
+        if (!expiryTime) {
+            qrisCountdownWrap.classList.add('hidden');
+            return;
+        }
+
+        const targetMs = new Date(expiryTime.replace(' ', 'T')).getTime();
+        if (Number.isNaN(targetMs)) {
+            qrisCountdownWrap.classList.add('hidden');
+            return;
+        }
+
+        qrisCountdownWrap.classList.remove('hidden');
+
+        const tick = () => {
+            const diffSec = Math.max(0, Math.floor((targetMs - Date.now()) / 1000));
+            const m = String(Math.floor(diffSec / 60)).padStart(2, '0');
+            const s = String(diffSec % 60).padStart(2, '0');
+            qrisCountdownEl.textContent = `${m}:${s}`;
+            if (diffSec <= 0) {
+                setQrisExpiredState();
+            }
+        };
+
+        tick();
+        qrisCountdownTimer = setInterval(tick, 1000);
+    }
+
+    function startQrisPolling(kode) {
+        qrisPollTimer = setInterval(async () => {
+            if (!activeQrisKode || activeQrisKode !== kode) return;
+            try {
+                const res = await fetch(`${kasirBaseUrl}/${encodeURIComponent(kode)}/status`, {
+                    headers: { Accept: 'application/json' },
+                });
+                if (!res.ok) return;
+                const data = await res.json();
+                if (data.status_pembayaran === 'terverifikasi') {
+                    setQrisPaidState(kode);
+                } else if (data.is_expired) {
+                    setQrisExpiredState();
+                }
+            } catch {
+                // Abaikan error jaringan sementara saat polling
+            }
+        }, 4000);
+    }
+
+    function openQrisModal(data) {
+        if (!qrisModal) return;
+        stopQrisTimers();
+        activeQrisKode = data.kode_pesanan;
+
+        qrisKodeEl.textContent = data.kode_pesanan;
+        qrisTotalEl.textContent = rupiah(data.total_bayar || 0);
+
+        if (data.nama_promo) {
+            qrisPromoEl.textContent = `Promo: ${data.nama_promo} (-${rupiah(data.total_diskon || 0)})`;
+            qrisPromoEl.classList.remove('hidden');
+        } else {
+            qrisPromoEl.classList.add('hidden');
+            qrisPromoEl.textContent = '';
+        }
+
+        qrisStatusBadge.textContent = 'Menunggu Pembayaran';
+        qrisStatusBadge.className = 'inline-flex items-center gap-1.5 text-xs font-bold px-3 py-1 rounded-full bg-amber-100 text-amber-800 shrink-0';
+
+        qrisExpiredBox.classList.add('hidden');
+        qrisPaidBox.classList.add('hidden');
+        qrisActions.classList.remove('hidden');
+
+        if (data.fallback_message) {
+            qrisFallbackMsg.textContent = data.fallback_message;
+            qrisFallbackMsg.classList.remove('hidden');
+        } else {
+            qrisFallbackMsg.classList.add('hidden');
+        }
+
+        const qrSrc = data.qr_url || data.qris_statis_img || '';
+        if (qrSrc) {
+            qrisImg.src = qrSrc;
+            qrisImg.classList.remove('hidden');
+            qrisImgWrap.classList.remove('hidden');
+        } else {
+            qrisImg.src = '';
+            qrisImg.classList.add('hidden');
+            qrisImgWrap.classList.remove('hidden');
+        }
+
+        if (data.mode === 'midtrans') {
+            startQrisCountdown(data.expiry_time);
+            startQrisPolling(data.kode_pesanan);
+        } else {
+            qrisCountdownWrap.classList.add('hidden');
+        }
+
+        qrisModal.classList.remove('hidden');
+        document.body.style.overflow = 'hidden';
+    }
+
+    function closeQrisModal() {
+        stopQrisTimers();
+        activeQrisKode = null;
+        if (qrisModal) {
+            qrisModal.classList.add('hidden');
+        }
+        document.body.style.overflow = '';
+    }
+
+    if (qrisConfirmBtn) {
+        qrisConfirmBtn.addEventListener('click', async () => {
+            if (!activeQrisKode) return;
+            qrisConfirmBtn.disabled = true;
+            try {
+                const res = await fetch(`${kasirBaseUrl}/${encodeURIComponent(activeQrisKode)}/konfirmasi`, {
+                    method: 'POST',
+                    headers: {
+                        Accept: 'application/json',
+                        'X-CSRF-TOKEN': csrfToken,
+                    },
+                });
+                const data = await res.json();
+                if (res.ok && data.ok) {
+                    setQrisPaidState(activeQrisKode);
+                }
+            } finally {
+                qrisConfirmBtn.disabled = false;
+            }
+        });
+    }
+
+    if (qrisRegenerateBtn) {
+        qrisRegenerateBtn.addEventListener('click', async () => {
+            if (!activeQrisKode) return;
+            qrisRegenerateBtn.disabled = true;
+            try {
+                const res = await fetch(`${kasirBaseUrl}/${encodeURIComponent(activeQrisKode)}/regenerate-qris`, {
+                    method: 'POST',
+                    headers: {
+                        Accept: 'application/json',
+                        'X-CSRF-TOKEN': csrfToken,
+                    },
+                });
+                const data = await res.json();
+                if (res.ok && data.ok) {
+                    if (data.already_paid) {
+                        setQrisPaidState(activeQrisKode);
+                    } else {
+                        openQrisModal(data);
+                    }
+                }
+            } finally {
+                qrisRegenerateBtn.disabled = false;
+            }
+        });
+    }
+
+    if (qrisCancelBtn) {
+        qrisCancelBtn.addEventListener('click', async () => {
+            if (!activeQrisKode) {
+                closeQrisModal();
+                return;
+            }
+            const kode = activeQrisKode;
+            qrisCancelBtn.disabled = true;
+            try {
+                const res = await fetch(`${kasirBaseUrl}/${encodeURIComponent(kode)}/batal`, {
+                    method: 'POST',
+                    headers: {
+                        Accept: 'application/json',
+                        'X-CSRF-TOKEN': csrfToken,
+                    },
+                });
+                if (res.ok) {
+                    closeQrisModal();
+                    showAjaxAlert('error', `Pembayaran QRIS untuk pesanan ${kode} dibatalkan.`);
+                }
+            } finally {
+                qrisCancelBtn.disabled = false;
+            }
+        });
+    }
+
+    if (qrisDoneBtn) {
+        qrisDoneBtn.addEventListener('click', closeQrisModal);
+    }
+
+    form.addEventListener('submit', async (e) => {
         if (cart.length === 0) {
             e.preventDefault();
             return;
         }
         buildCartInputs();
+
+        const selectedMetode = form.querySelector('input[name="metode_bayar"]:checked')?.value;
+        if (selectedMetode !== 'qris') {
+            return;
+        }
+
+        e.preventDefault();
+        clearAjaxAlert();
+        submitBtn.disabled = true;
+        submitBtn.classList.add('opacity-50', 'cursor-wait');
+
+        try {
+            const res = await fetch(form.action, {
+                method: 'POST',
+                headers: {
+                    Accept: 'application/json',
+                    'X-CSRF-TOKEN': csrfToken,
+                },
+                body: new FormData(form),
+            });
+
+            const data = await res.json();
+
+            if (!res.ok || !data.ok) {
+                const firstError = data.errors
+                    ? Object.values(data.errors).flat()[0]
+                    : (data.message || 'Gagal memproses pembayaran QRIS.');
+                showAjaxAlert('error', firstError);
+                return;
+            }
+
+            openQrisModal(data);
+        } catch {
+            showAjaxAlert('error', 'Terjadi gangguan jaringan saat membuat QRIS. Silakan coba lagi.');
+        } finally {
+            submitBtn.disabled = cart.length === 0;
+            submitBtn.classList.remove('cursor-wait');
+            submitBtn.classList.toggle('opacity-50', cart.length === 0);
+        }
     });
 
     // Restore cart after a failed validation round-trip (JSON injected by the Blade view).
