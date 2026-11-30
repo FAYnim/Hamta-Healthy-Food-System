@@ -11,6 +11,7 @@ const KATEGORI_TABS = [
     { nilai: null, label: 'Semua' },
     { nilai: 'Salad', label: 'Salad' },
     { nilai: 'Sandwich', label: 'Sandwich' },
+    { nilai: 'Wrap', label: 'Wrap' },
     { nilai: 'Juice', label: 'Juice' },
 ];
 
@@ -28,7 +29,7 @@ export default function KelolaMenu({
 
     // Modals state
     const [menuModal, setMenuModal] = useState({ open: false, mode: 'create', item: null, previewUrl: '' });
-    const [komponenModal, setKomponenModal] = useState({ open: false, mode: 'create', item: null });
+    const [komponenModal, setKomponenModal] = useState({ open: false, mode: 'create', item: null, previewUrl: '' });
     const [deleteTarget, setDeleteTarget] = useState(null); // { type: 'produk' | 'komponen', item }
     const [busyDelete, setBusyDelete] = useState(false);
 
@@ -46,6 +47,7 @@ export default function KelolaMenu({
         jenis: 'sayuran',
         harga_tambahan: '0',
         status_aktif: true,
+        foto: null,
     });
 
     useEffect(() => {
@@ -165,8 +167,9 @@ export default function KelolaMenu({
             jenis: 'sayuran',
             harga_tambahan: '0',
             status_aktif: true,
+            foto: null,
         });
-        setKomponenModal({ open: true, mode: 'create', item: null });
+        setKomponenModal({ open: true, mode: 'create', item: null, previewUrl: '' });
     };
 
     const openEditKomponen = (item) => {
@@ -176,21 +179,44 @@ export default function KelolaMenu({
             jenis: item.jenis || 'sayuran',
             harga_tambahan: String(Math.round(item.harga_tambahan || 0)),
             status_aktif: Boolean(item.status_aktif),
+            foto: null,
         });
-        setKomponenModal({ open: true, mode: 'edit', item });
+        setKomponenModal({ open: true, mode: 'edit', item, previewUrl: item.foto_url || '' });
+    };
+
+    const handleKomponenFotoChange = (e) => {
+        const file = e.target.files?.[0] || null;
+        if (!file) return;
+        komponenForm.setData('foto', file);
+        const reader = new FileReader();
+        reader.onload = (ev) => {
+            setKomponenModal((prev) => ({ ...prev, previewUrl: String(ev.target?.result || '') }));
+        };
+        reader.readAsDataURL(file);
     };
 
     const submitKomponen = (e) => {
         e.preventDefault();
         if (komponenModal.mode === 'create') {
+            komponenForm.transform((data) => ({
+                ...data,
+                status_aktif: data.status_aktif ? '1' : '0',
+            }));
             komponenForm.post('/admin/kelola-menu/komponen', {
+                forceFormData: true,
                 preserveScroll: true,
-                onSuccess: () => setKomponenModal({ open: false, mode: 'create', item: null }),
+                onSuccess: () => setKomponenModal({ open: false, mode: 'create', item: null, previewUrl: '' }),
             });
         } else if (komponenModal.item) {
-            komponenForm.patch(`/admin/kelola-menu/komponen/${komponenModal.item.id_komponen}`, {
+            komponenForm.transform((data) => ({
+                ...data,
+                _method: 'PATCH',
+                status_aktif: data.status_aktif ? '1' : '0',
+            }));
+            komponenForm.post(`/admin/kelola-menu/komponen/${komponenModal.item.id_komponen}`, {
+                forceFormData: true,
                 preserveScroll: true,
-                onSuccess: () => setKomponenModal({ open: false, mode: 'create', item: null }),
+                onSuccess: () => setKomponenModal({ open: false, mode: 'create', item: null, previewUrl: '' }),
             });
         }
     };
@@ -223,7 +249,7 @@ export default function KelolaMenu({
                 {[
                     { key: 'produk', label: `Menu Reguler (${tab_counts.produk ?? produk?.total ?? 0})` },
                     { key: 'komponen', label: `Komponen Kreasikan Salad (${tab_counts.komponen ?? komponen.length})` },
-                    { key: 'bahan', label: `Daftar Bahan & Alergen (${tab_counts.bahan ?? bahan.length})` },
+                    // { key: 'bahan', label: `Daftar Bahan & Alergen (${tab_counts.bahan ?? bahan.length})` },
                 ].map((t) => (
                     <button
                         key={t.key}
@@ -483,8 +509,23 @@ export default function KelolaMenu({
                                                     item.status_aktif ? '' : 'opacity-60'
                                                 }`}
                                             >
-                                                <td className="py-4 px-6 font-bold text-hamta-black text-base">
-                                                    {item.nama_komponen}
+                                                <td className="py-4 px-6">
+                                                    <div className="flex items-center gap-3">
+                                                        {item.foto_url ? (
+                                                            <img
+                                                                src={item.foto_url}
+                                                                alt={item.nama_komponen}
+                                                                className="w-10 h-10 rounded-lg object-cover border border-stone-200 shrink-0"
+                                                            />
+                                                        ) : (
+                                                            <div className="w-10 h-10 rounded-lg bg-stone-100 border border-stone-200 flex items-center justify-center shrink-0">
+                                                                <ImageIcon className="w-4 h-4 text-stone-400" />
+                                                            </div>
+                                                        )}
+                                                        <span className="font-bold text-hamta-black text-base">
+                                                            {item.nama_komponen}
+                                                        </span>
+                                                    </div>
                                                 </td>
                                                 <td className="py-4 px-6">
                                                     <span
@@ -740,6 +781,7 @@ export default function KelolaMenu({
                             >
                                 <option value="Salad">Salad</option>
                                 <option value="Sandwich">Sandwich</option>
+                                <option value="Wrap">Wrap</option>
                                 <option value="Juice">Juice</option>
                             </select>
                             {menuForm.errors.kategori && (
@@ -827,6 +869,41 @@ export default function KelolaMenu({
                 </div>
 
                 <form onSubmit={submitKomponen} className="space-y-4">
+                    <div>
+                        <label
+                            htmlFor="komponen-foto-input"
+                            className="flex flex-col items-center justify-center gap-1 bg-[#CDE9C7] hover:bg-[#c2e3bb] rounded-xl py-6 cursor-pointer transition"
+                        >
+                            {komponenModal.previewUrl ? (
+                                <>
+                                    <img
+                                        src={komponenModal.previewUrl}
+                                        alt="Preview komponen"
+                                        className="max-h-36 rounded-lg object-contain"
+                                    />
+                                    <span className="text-xs font-semibold text-[#3d7a37] mt-1">
+                                        Klik untuk upload gambar baru
+                                    </span>
+                                </>
+                            ) : (
+                                <div className="flex flex-col items-center gap-1">
+                                    <CloudUpload className="w-8 h-8 text-[#58a851]" />
+                                    <span className="text-sm font-semibold text-[#3d7a37]">Upload Gambar</span>
+                                </div>
+                            )}
+                        </label>
+                        <input
+                            type="file"
+                            id="komponen-foto-input"
+                            accept="image/*"
+                            onChange={handleKomponenFotoChange}
+                            className="hidden"
+                        />
+                        {komponenForm.errors.foto && (
+                            <p className="text-xs text-red-600 mt-1">{komponenForm.errors.foto}</p>
+                        )}
+                    </div>
+
                     <div>
                         <label htmlFor="komponen-nama" className="block text-sm font-semibold text-hamta-black mb-1.5">
                             Nama Komponen
