@@ -58,6 +58,7 @@ class MenuController extends Controller
                 'nama_komponen' => $k->nama_komponen,
                 'jenis' => $k->jenis,
                 'harga_tambahan' => (float) $k->harga_tambahan,
+                'foto_url' => $k->foto ? Storage::url($k->foto) : null,
                 'status_aktif' => (bool) $k->status_aktif,
                 'bahan_names' => $k->bahan->pluck('nama_bahan')->values()->all(),
             ])
@@ -208,12 +209,22 @@ class MenuController extends Controller
             'nama_komponen' => ['required', 'string', 'max:100'],
             'jenis' => ['required', Rule::in(['sayuran', 'protein'])],
             'harga_tambahan' => ['required', 'numeric', 'min:0'],
+            'foto' => ['nullable', 'image', 'max:2048'],
         ]);
+
+        $fotoPath = $komponen->foto;
+        if ($request->hasFile('foto')) {
+            if ($komponen->foto) {
+                Storage::disk('public')->delete($komponen->foto);
+            }
+            $fotoPath = $request->file('foto')->store('komponen', 'public');
+        }
 
         $komponen->update([
             'nama_komponen' => $data['nama_komponen'],
             'jenis' => $data['jenis'],
             'harga_tambahan' => $data['harga_tambahan'],
+            'foto' => $fotoPath,
             'status_aktif' => $request->boolean('status_aktif'),
         ]);
 
@@ -227,12 +238,16 @@ class MenuController extends Controller
             'nama_komponen' => ['required', 'string', 'max:100'],
             'jenis' => ['required', Rule::in(['sayuran', 'protein'])],
             'harga_tambahan' => ['required', 'numeric', 'min:0'],
+            'foto' => ['nullable', 'image', 'max:2048'],
         ]);
 
         KomponenSalad::create([
             'nama_komponen' => $data['nama_komponen'],
             'jenis' => $data['jenis'],
             'harga_tambahan' => $data['harga_tambahan'],
+            'foto' => $request->hasFile('foto')
+                ? $request->file('foto')->store('komponen', 'public')
+                : null,
             'status_aktif' => true,
         ]);
 
@@ -244,6 +259,9 @@ class MenuController extends Controller
     {
         $komponen = KomponenSalad::findOrFail($id);
         $nama = $komponen->nama_komponen;
+        if ($komponen->foto) {
+            Storage::disk('public')->delete($komponen->foto);
+        }
         $komponen->delete();
 
         return redirect()->route('admin.kelola_menu', ['tab' => 'komponen'])
