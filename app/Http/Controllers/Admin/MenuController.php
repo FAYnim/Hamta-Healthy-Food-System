@@ -22,7 +22,7 @@ class MenuController extends Controller
 
         // Whitelist, bukan validate(): parameter GET yang salah cukup diabaikan,
         // tidak boleh melempar halaman error 422 ke admin.
-        $kategori = in_array($request->kategori, ['Salad', 'Sandwich', 'Juice'], true)
+        $kategori = in_array($request->kategori, ['Salad', 'Sandwich', 'Wrap', 'Juice'], true)
             ? $request->kategori
             : null;
 
@@ -97,7 +97,7 @@ class MenuController extends Controller
         $data = $request->validate([
             'nama_produk' => ['required', 'string', 'max:100'],
             'deskripsi' => ['nullable', 'string', 'max:1000'],
-            'kategori' => ['required', 'in:Salad,Sandwich,Juice'],
+            'kategori' => ['required', 'in:Salad,Sandwich,Wrap,Juice'],
             'harga' => ['required', 'numeric', 'min:0'],
             'foto' => ['nullable', 'image', 'max:2048'],
             'id_cabang' => ['nullable', 'integer', 'exists:cabang,id_cabang'],
@@ -132,7 +132,7 @@ class MenuController extends Controller
         $data = $request->validate([
             'nama_produk' => ['required', 'string', 'max:100'],
             'deskripsi' => ['nullable', 'string', 'max:1000'],
-            'kategori' => ['required', 'in:Salad,Sandwich,Juice'],
+            'kategori' => ['required', 'in:Salad,Sandwich,Wrap,Juice'],
             'harga' => ['required', 'numeric', 'min:0'],
             'foto' => ['nullable', 'image', 'max:2048'],
             'bisa_dikustom' => ['nullable', 'boolean'],

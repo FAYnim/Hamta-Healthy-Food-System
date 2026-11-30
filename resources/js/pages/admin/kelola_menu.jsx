@@ -11,6 +11,7 @@ const KATEGORI_TABS = [
     { nilai: null, label: 'Semua' },
     { nilai: 'Salad', label: 'Salad' },
     { nilai: 'Sandwich', label: 'Sandwich' },
+    { nilai: 'Wrap', label: 'Wrap' },
     { nilai: 'Juice', label: 'Juice' },
 ];
 
@@ -740,6 +741,7 @@ export default function KelolaMenu({
                             >
                                 <option value="Salad">Salad</option>
                                 <option value="Sandwich">Sandwich</option>
+                                <option value="Wrap">Wrap</option>
                                 <option value="Juice">Juice</option>
                             </select>
                             {menuForm.errors.kategori && (
