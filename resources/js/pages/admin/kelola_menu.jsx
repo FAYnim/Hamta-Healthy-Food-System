@@ -249,7 +249,7 @@ export default function KelolaMenu({
                 {[
                     { key: 'produk', label: `Menu Reguler (${tab_counts.produk ?? produk?.total ?? 0})` },
                     { key: 'komponen', label: `Komponen Kreasikan Salad (${tab_counts.komponen ?? komponen.length})` },
-                    { key: 'bahan', label: `Daftar Bahan & Alergen (${tab_counts.bahan ?? bahan.length})` },
+                    // { key: 'bahan', label: `Daftar Bahan & Alergen (${tab_counts.bahan ?? bahan.length})` },
                 ].map((t) => (
                     <button
                         key={t.key}
