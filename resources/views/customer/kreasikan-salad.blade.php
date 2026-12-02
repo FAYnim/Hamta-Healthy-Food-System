@@ -448,7 +448,8 @@
         e.preventDefault();
         var s = state();
         if (!s.baseId) {
-            if (window.hamtaToast) window.hamtaToast('Pilih salad dasar dulu.');
+            var msg = pills.length ? 'Pilih salad dasar dulu.' : 'Belum ada salad dasar yang tersedia saat ini.';
+            if (window.hamtaToast) window.hamtaToast(msg);
             return;
         }
         if (!s.komponen.length) {
