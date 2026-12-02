@@ -40,6 +40,7 @@ function FloatingQrisIndicator() {
 
 function AdminShell({ title, maxWidthClass = 'max-w-7xl', children }) {
     const { props } = usePage();
+    const { ajaxAlert, setAjaxAlert } = useKasir();
     const adminNama = props.auth?.admin?.nama || 'Admin';
 
     const [orderBadges, setOrderBadges] = useState(
@@ -55,7 +56,7 @@ function AdminShell({ title, maxWidthClass = 'max-w-7xl', children }) {
 
     useEffect(() => {
         setDismissedFlash({ success: null, error: null });
-    }, [props.flash?.success, props.flash?.error]);
+    }, [props.flash]);
 
     useEffect(() => {
         let stopped = false;
@@ -117,8 +118,10 @@ function AdminShell({ title, maxWidthClass = 'max-w-7xl', children }) {
 
                 <FlashAlert
                     flash={visibleFlash}
+                    ajaxAlert={ajaxAlert}
                     onDismissSuccess={() => setDismissedFlash((prev) => ({ ...prev, success: props.flash?.success }))}
                     onDismissError={() => setDismissedFlash((prev) => ({ ...prev, error: props.flash?.error }))}
+                    onDismissAjax={() => setAjaxAlert(null)}
                 />
 
                 {children}
