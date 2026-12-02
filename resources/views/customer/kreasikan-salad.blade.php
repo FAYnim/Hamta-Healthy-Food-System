@@ -208,10 +208,12 @@
             <div class="kreasi-grid">
                 @forelse ($section['items'] as $item)
                     @php
-                        $fotoUrl = $item->foto
-                            ? asset('storage/' . $item->foto)
-                            : asset('images/kreasi/' . \Illuminate\Support\Str::slug($item->nama_komponen) . '.png');
-                        $fallbackClass = $foodClass($item->nama_komponen, $item->jenis);
+                        $slug = \Illuminate\Support\Str::slug($item->nama_komponen);
+                        $kreasiRel = 'images/kreasi/' . $slug . '.png';
+                        $fotoUrl = file_exists(public_path($kreasiRel))
+                            ? asset($kreasiRel)
+                            : ($item->foto ? asset('storage/' . $item->foto) : '');
+                        $fallbackClass = $foodClass($item->nama_komponen, $section['jenis']);
                     @endphp
                     <button
                         type="button"
@@ -271,14 +273,14 @@
 
     function generateSlots(el) {
         var isProtein = el.dataset.jenis === 'protein';
-        var count = isProtein ? 4 : 5;
+        var count = isProtein ? 3 : 5;
         var seed = (el.dataset.komponenId || '0') + ':' + (el.dataset.nama || '');
         var rand = makeRng(seed);
         var baseAngle = rand() * Math.PI * 2;
         var goldenAngle = 2.3999632297;
-        var maxR = isProtein ? 25 : 30;
-        var minSize = isProtein ? 26 : 23;
-        var maxSize = isProtein ? 34 : 31;
+        var maxR = isProtein ? 29 : 31;
+        var minSize = isProtein ? 21 : 23;
+        var maxSize = isProtein ? 27 : 31;
         var slots = [];
 
         for (var i = 0; i < count; i++) {
