@@ -254,19 +254,49 @@
     </div>
 <script>
 (function () {
-    var SAYURAN_SLOTS = [
-        { top: 18, left: 22, size: 30, rotate: -18 },
-        { top: 20, left: 52, size: 28, rotate: 24 },
-        { top: 44, left: 18, size: 28, rotate: -30 },
-        { top: 52, left: 48, size: 32, rotate: 16 },
-        { top: 34, left: 36, size: 26, rotate: 42 },
-    ];
-    var PROTEIN_SLOTS = [
-        { top: 24, left: 30, size: 32, rotate: -14 },
-        { top: 28, left: 52, size: 30, rotate: 20 },
-        { top: 48, left: 26, size: 30, rotate: -22 },
-        { top: 44, left: 46, size: 34, rotate: 12 },
-    ];
+    function makeRng(seedStr) {
+        var h = 2166136261;
+        for (var i = 0; i < seedStr.length; i++) {
+            h ^= seedStr.charCodeAt(i);
+            h = Math.imul(h, 16777619);
+        }
+        var s = h >>> 0;
+        return function () {
+            s = (s + 0x6D2B79F5) | 0;
+            var t = Math.imul(s ^ (s >>> 15), 1 | s);
+            t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+            return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+        };
+    }
+
+    function generateSlots(el) {
+        var isProtein = el.dataset.jenis === 'protein';
+        var count = isProtein ? 4 : 5;
+        var seed = (el.dataset.komponenId || '0') + ':' + (el.dataset.nama || '');
+        var rand = makeRng(seed);
+        var baseAngle = rand() * Math.PI * 2;
+        var goldenAngle = 2.3999632297;
+        var maxR = isProtein ? 25 : 30;
+        var minSize = isProtein ? 26 : 23;
+        var maxSize = isProtein ? 34 : 31;
+        var slots = [];
+
+        for (var i = 0; i < count; i++) {
+            var angle = baseAngle + i * goldenAngle + (rand() - 0.5) * 0.55;
+            var r = Math.sqrt((i + 0.25 + rand() * 0.55) / count) * maxR;
+            var size = Math.round(minSize + rand() * (maxSize - minSize));
+            var cx = 50 + r * Math.cos(angle);
+            var cy = 50 + r * Math.sin(angle);
+            slots.push({
+                top: Math.round((cy - size / 2) * 10) / 10,
+                left: Math.round((cx - size / 2) * 10) / 10,
+                size: size,
+                rotate: Math.round((rand() - 0.5) * 320),
+            });
+        }
+
+        return slots;
+    }
 
     var pills = document.querySelectorAll('.kreasi-pill');
     var bowlWrap = document.getElementById('kreasi-bowl-wrap');
@@ -333,7 +363,7 @@
 
         if (!checked) return;
 
-        var slots = el.dataset.jenis === 'protein' ? PROTEIN_SLOTS : SAYURAN_SLOTS;
+        var slots = generateSlots(el);
         var foto = el.dataset.foto || '';
         var fallbackClass = el.dataset.fallbackClass || (el.dataset.jenis === 'protein' ? 'f-chicken' : 'f-mixed');
         var makeFallback = function () {
