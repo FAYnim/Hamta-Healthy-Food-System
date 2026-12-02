@@ -23,6 +23,7 @@
         }
         .kreasi-pill small { font-size: 11.5px; font-weight: 600; color: var(--grey); }
         .kreasi-pill:hover { border-color: var(--lime); transform: translateY(-1px); }
+        .kreasi-pill:focus-visible { outline: 2px solid var(--green); outline-offset: 2px; }
         .kreasi-pill.is-active { background: var(--green); border-color: var(--green); color: #fff; box-shadow: 0 4px 12px rgba(11, 65, 43, .2); }
         .kreasi-pill.is-active small { color: rgba(255, 255, 255, .86); }
 
@@ -33,6 +34,8 @@
         }
         .kreasi-bowl-base { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; z-index: 1; pointer-events: none; }
         .kreasi-bowl-layer { position: absolute; inset: 14%; pointer-events: none; }
+        #kreasi-layer-sayuran { z-index: 2; }
+        #kreasi-layer-protein { z-index: 3; }
         .kreasi-piece { position: absolute; opacity: 0; transition: opacity .26s ease, transform .34s cubic-bezier(.22, 1, .36, 1); }
         .kreasi-piece.is-visible { opacity: 1; }
         .kreasi-piece img { width: 100%; height: 100%; object-fit: contain; filter: drop-shadow(0 3px 5px rgba(0, 0, 0, .16)); }
@@ -42,17 +45,25 @@
         .kreasi-title { display: flex; align-items: center; gap: 9px; margin: 0 0 14px; font-size: 20px; line-height: 1.2; font-weight: 800; letter-spacing: -.3px; color: var(--ink); }
         .kreasi-title svg { width: 22px; height: 22px; color: var(--green); flex: 0 0 auto; }
 
+        .kreasi-empty { margin: 0; font-size: 13px; font-weight: 600; color: var(--grey); }
+        .kreasi-empty--center { text-align: center; font-size: 14px; margin: 12px 0; }
+
         .kreasi-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; }
-        .kreasi-opt { display: flex; flex-direction: column; align-items: center; text-align: center; cursor: pointer; user-select: none; min-width: 0; outline: none; }
+        .kreasi-opt {
+            display: flex; flex-direction: column; align-items: center; text-align: center;
+            cursor: pointer; user-select: none; min-width: 0; outline: none;
+            background: none; border: 0; padding: 0; font: inherit; color: inherit;
+        }
         .kreasi-opt:focus-visible .kreasi-circle { outline: 2px solid var(--green); outline-offset: 2px; }
         .kreasi-circle {
             width: 78px; height: 78px; margin: 0 auto; border-radius: 50%; background: #fff;
             border: 2px solid #e2ddcf; position: relative; display: grid; place-items: center; padding: 10px;
             transition: border-color .15s, box-shadow .15s, transform .15s;
         }
+        .kreasi-circle img { width: 100%; height: 100%; object-fit: contain; }
         .kreasi-opt:hover .kreasi-circle { border-color: var(--lime); transform: translateY(-2px); }
         .kreasi-opt.is-checked .kreasi-circle { border-color: var(--lime); box-shadow: 0 0 0 3px rgba(101, 189, 94, .22); }
-        .kreasi-label { margin: 8px 0 0; font-size: 13px; line-height: 1.3; font-weight: 600; color: var(--ink); }
+        .kreasi-label { display: block; margin: 8px 0 0; font-size: 13px; line-height: 1.3; font-weight: 600; color: var(--ink); }
         .kreasi-label small { font-size: 11.5px; font-weight: 700; color: var(--green); }
 
         .kreasi-check {
@@ -63,7 +74,7 @@
         .kreasi-check svg { width: 13px; height: 13px; }
         .kreasi-opt.is-checked .kreasi-check { background: var(--lime); border-color: var(--lime); color: #fff; }
 
-        .kreasi-food { display: block; width: 74%; height: 74%; }
+        .kreasi-food { display: none; width: 74%; height: 74%; }
         .f-lettuce { background:radial-gradient(circle at 32% 30%,#b3e77c 0 24%,transparent 25%), radial-gradient(circle at 68% 38%,#86cf4f 0 26%,transparent 27%), radial-gradient(circle at 46% 72%,#5aa838 0 28%,transparent 29%), #4d9633; border-radius:50% 44% 56% 46%; }
         .f-romaine { background:linear-gradient(160deg,#d7eb9d,#79bd40 48%,#3f8327); border-radius:48% 48% 32% 32% / 60% 60% 30% 30%; width:56%; height:84%; }
         .f-purple-cabbage { background:radial-gradient(circle at 50% 46%,#edd0ee 0 22%,#b478c6 23% 52%,#8a4b9e 53% 74%,#6f3a83 75%); border-radius:50%; height:70%; }
@@ -88,11 +99,12 @@
         #kreasi-price { font-size: 18px; font-weight: 800; color: var(--green); line-height: 1.2; }
         .kreasi-add {
             display: inline-flex; align-items: center; justify-content: center;
-            padding: 11px 22px; border-radius: 10px; background: var(--lime); color: #fff;
-            font-size: 14.5px; font-weight: 700; text-decoration: none; white-space: nowrap;
-            transition: background .15s, transform .15s;
+            padding: 11px 22px; border: 0; border-radius: 10px; background: var(--lime); color: #fff;
+            font: inherit; font-size: 14.5px; font-weight: 700; text-decoration: none; white-space: nowrap;
+            cursor: pointer; transition: background .15s, transform .15s;
         }
         .kreasi-add:hover { background: var(--green); transform: translateY(-1px); }
+        .kreasi-add:focus-visible { outline: 2px solid var(--green); outline-offset: 2px; }
 
         @media (max-width: 520px) {
             .kreasi-head h1 { font-size: 24px; }
@@ -137,10 +149,14 @@
             return $jenis === 'protein' ? 'f-chicken' : 'f-mixed';
         };
         $rupiah = fn ($n) => 'Rp. ' . number_format((float) $n, 0, ',', '.');
+        $sections = [
+            ['title' => 'Pilih Sayuran', 'items' => $sayuran, 'empty' => 'Belum ada sayuran.', 'jenis' => 'sayuran', 'icon' => 'bowl'],
+            ['title' => 'Pilih Protein', 'items' => $protein, 'empty' => 'Belum ada protein.', 'jenis' => 'protein', 'icon' => 'protein'],
+        ];
     @endphp
 
     @if ($baseOptions->isEmpty())
-        <p style="text-align:center;font-size:14px;font-weight:600;color:var(--grey)">Belum ada salad dasar yang bisa dikustom.</p>
+        <p class="kreasi-empty kreasi-empty--center">Belum ada salad dasar yang bisa dikustom.</p>
     @else
         <div class="kreasi-pills" role="group" aria-label="Pilih salad dasar">
             @foreach ($baseOptions as $base)
@@ -173,99 +189,59 @@
     <section id="kreasi-bowl-stage" class="kreasi-stage">
         <div id="kreasi-bowl-wrap" class="kreasi-bowl-wrap">
             <img class="kreasi-bowl-base" src="{{ asset('images/kreasi/bowl.png') }}" alt="Mangkuk salad Hamta">
-            <div id="kreasi-layer-sayuran" class="kreasi-bowl-layer" style="z-index:2" aria-hidden="true"></div>
-            <div id="kreasi-layer-protein" class="kreasi-bowl-layer" style="z-index:3" aria-hidden="true"></div>
+            <div id="kreasi-layer-sayuran" class="kreasi-bowl-layer" aria-hidden="true"></div>
+            <div id="kreasi-layer-protein" class="kreasi-bowl-layer" aria-hidden="true"></div>
         </div>
         <p id="kreasi-hint" class="kreasi-hint">Tap bahan di bawah untuk meracik saladmu</p>
     </section>
 
-    <section class="kreasi-block">
-        <h2 class="kreasi-title">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12h18"/><path d="M5 12a7 7 0 0 0 14 0"/><path d="M8.5 8.5c0-1.5 1-2 1.5-3 .6 1 1.5 1.5 1.5 3"/><path d="M13.5 8.5c0-1.5.9-2 1.5-3 .6 1 1.5 1.5 1.5 3"/></svg>
-            Pilih Sayuran
-        </h2>
-        <div class="kreasi-grid">
-            @forelse ($sayuran as $item)
-                @php
-                    $fotoUrl = $item->foto
-                        ? asset('storage/' . $item->foto)
-                        : asset('images/kreasi/' . \Illuminate\Support\Str::slug($item->nama_komponen) . '.png');
-                    $fallbackClass = $foodClass($item->nama_komponen, $item->jenis);
-                @endphp
-                <article
-                    class="kreasi-opt"
-                    data-komponen-id="{{ $item->id_komponen }}"
-                    data-nama="{{ $item->nama_komponen }}"
-                    data-harga="{{ (float) $item->harga_tambahan }}"
-                    data-jenis="{{ $item->jenis }}"
-                    data-foto="{{ $fotoUrl }}"
-                    data-fallback-class="{{ $fallbackClass }}"
-                    role="button"
-                    tabindex="0"
-                    aria-pressed="false"
-                >
-                    <div class="kreasi-circle">
-                        <img
-                            src="{{ $fotoUrl }}"
-                            alt="{{ $item->nama_komponen }}"
-                            loading="lazy"
-                            style="width:100%;height:100%;object-fit:contain"
-                            onerror="this.style.display='none';this.nextElementSibling.style.display='block';"
-                        >
-                        <span class="kreasi-food {{ $fallbackClass }}" style="display:none"></span>
-                        <span class="kreasi-check" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg></span>
-                    </div>
-                    <p class="kreasi-label">{{ $item->nama_komponen }}@if ((float) $item->harga_tambahan > 0)<br><small>+{{ $rupiah($item->harga_tambahan) }}</small>@endif</p>
-                </article>
-            @empty
-                <p style="font-size:13px;font-weight:600;color:var(--grey)">Belum ada sayuran.</p>
-            @endforelse
-        </div>
-    </section>
-
-    <section class="kreasi-block">
-        <h2 class="kreasi-title">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9v6"/><path d="M20 9v6"/><path d="M7 12h10"/><path d="M2.5 8v8"/><path d="M21.5 8v8"/><path d="M7 5.5c0 2.5 1.5 3 1.5 5"/><path d="M17 5.5c0 2.5-1.5 3-1.5 5"/></svg>
-            Pilih Protein
-        </h2>
-        <div class="kreasi-grid">
-            @forelse ($protein as $item)
-                @php
-                    $fotoUrl = $item->foto
-                        ? asset('storage/' . $item->foto)
-                        : asset('images/kreasi/' . \Illuminate\Support\Str::slug($item->nama_komponen) . '.png');
-                    $fallbackClass = $foodClass($item->nama_komponen, $item->jenis);
-                @endphp
-                <article
-                    class="kreasi-opt"
-                    data-komponen-id="{{ $item->id_komponen }}"
-                    data-nama="{{ $item->nama_komponen }}"
-                    data-harga="{{ (float) $item->harga_tambahan }}"
-                    data-jenis="{{ $item->jenis }}"
-                    data-foto="{{ $fotoUrl }}"
-                    data-fallback-class="{{ $fallbackClass }}"
-                    role="button"
-                    tabindex="0"
-                    aria-pressed="false"
-                >
-                    <div class="kreasi-circle">
-                        <img
-                            src="{{ $fotoUrl }}"
-                            alt="{{ $item->nama_komponen }}"
-                            loading="lazy"
-                            style="width:100%;height:100%;object-fit:contain"
-                            onerror="this.style.display='none';this.nextElementSibling.style.display='block';"
-                        >
-                        <span class="kreasi-food {{ $fallbackClass }}" style="display:none"></span>
-                        <span class="kreasi-check" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg></span>
-                    </div>
-                    <p class="kreasi-label">{{ $item->nama_komponen }}@if ((float) $item->harga_tambahan > 0)<br><small>+{{ $rupiah($item->harga_tambahan) }}</small>@endif</p>
-                </article>
-            @empty
-                <p style="font-size:13px;font-weight:600;color:var(--grey)">Belum ada protein.</p>
-            @endforelse
-        </div>
-    </section>
+    @foreach ($sections as $section)
+        <section class="kreasi-block">
+            <h2 class="kreasi-title">
+                @if ($section['icon'] === 'bowl')
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12h18"/><path d="M5 12a7 7 0 0 0 14 0"/><path d="M8.5 8.5c0-1.5 1-2 1.5-3 .6 1 1.5 1.5 1.5 3"/><path d="M13.5 8.5c0-1.5.9-2 1.5-3 .6 1 1.5 1.5 1.5 3"/></svg>
+                @else
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9v6"/><path d="M20 9v6"/><path d="M7 12h10"/><path d="M2.5 8v8"/><path d="M21.5 8v8"/><path d="M7 5.5c0 2.5 1.5 3 1.5 5"/><path d="M17 5.5c0 2.5-1.5 3-1.5 5"/></svg>
+                @endif
+                {{ $section['title'] }}
+            </h2>
+            <div class="kreasi-grid">
+                @forelse ($section['items'] as $item)
+                    @php
+                        $fotoUrl = $item->foto
+                            ? asset('storage/' . $item->foto)
+                            : asset('images/kreasi/' . \Illuminate\Support\Str::slug($item->nama_komponen) . '.png');
+                        $fallbackClass = $foodClass($item->nama_komponen, $item->jenis);
+                    @endphp
+                    <button
+                        type="button"
+                        class="kreasi-opt"
+                        data-komponen-id="{{ $item->id_komponen }}"
+                        data-nama="{{ $item->nama_komponen }}"
+                        data-harga="{{ (float) $item->harga_tambahan }}"
+                        data-jenis="{{ $item->jenis }}"
+                        data-foto="{{ $fotoUrl }}"
+                        data-fallback-class="{{ $fallbackClass }}"
+                        aria-pressed="false"
+                    >
+                        <span class="kreasi-circle">
+                            <img
+                                src="{{ $fotoUrl }}"
+                                alt=""
+                                loading="lazy"
+                                onerror="this.style.display='none';this.nextElementSibling.style.display='block';"
+                            >
+                            <span class="kreasi-food {{ $fallbackClass }}" aria-hidden="true"></span>
+                            <span class="kreasi-check" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg></span>
+                        </span>
+                        <span class="kreasi-label">{{ $item->nama_komponen }}@if ((float) $item->harga_tambahan > 0)<br><small>+{{ $rupiah($item->harga_tambahan) }}</small>@endif</span>
+                    </button>
+                @empty
+                    <p class="kreasi-empty">{{ $section['empty'] }}</p>
+                @endforelse
+            </div>
+        </section>
+    @endforeach
 
     <div class="kreasi-bar">
         <div class="kreasi-bar-inner">
@@ -273,7 +249,7 @@
                 <span id="kreasi-count">0 bahan dipilih</span>
                 <span id="kreasi-price"></span>
             </div>
-            <a class="kreasi-add" href="#" id="kreasi-add">+ Add to Cart</a>
+            <button type="button" class="kreasi-add" id="kreasi-add">+ Add to Cart</button>
         </div>
     </div>
 <script>
