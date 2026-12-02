@@ -254,46 +254,164 @@
     </div>
 <script>
 (function () {
-    var base = document.getElementById('kreasi-base');
+    var SAYURAN_SLOTS = [
+        { top: 18, left: 22, size: 30, rotate: -18 },
+        { top: 20, left: 52, size: 28, rotate: 24 },
+        { top: 44, left: 18, size: 28, rotate: -30 },
+        { top: 52, left: 48, size: 32, rotate: 16 },
+        { top: 34, left: 36, size: 26, rotate: 42 },
+    ];
+    var PROTEIN_SLOTS = [
+        { top: 24, left: 30, size: 32, rotate: -14 },
+        { top: 28, left: 52, size: 30, rotate: 20 },
+        { top: 48, left: 26, size: 30, rotate: -22 },
+        { top: 44, left: 46, size: 34, rotate: 12 },
+    ];
+
+    var pills = document.querySelectorAll('.kreasi-pill');
+    var bowlWrap = document.getElementById('kreasi-bowl-wrap');
+    var sayuranLayer = document.getElementById('kreasi-layer-sayuran');
+    var proteinLayer = document.getElementById('kreasi-layer-protein');
+    var hint = document.getElementById('kreasi-hint');
     var count = document.getElementById('kreasi-count');
     var price = document.getElementById('kreasi-price');
     var add = document.getElementById('kreasi-add');
     var rupiah = function (n) { return 'Rp. ' + new Intl.NumberFormat('id-ID').format(Math.round(n)); };
+
+    function activeBase() {
+        var pill = document.querySelector('.kreasi-pill.is-active');
+        if (!pill) return null;
+        return {
+            id: parseInt(pill.dataset.baseId, 10),
+            nama: pill.dataset.nama || '',
+            harga: parseFloat(pill.dataset.harga) || 0,
+            foto: pill.dataset.foto || '',
+            scale: parseFloat(pill.dataset.scale) || 1,
+        };
+    }
+
+    function updateBowlScale() {
+        if (!bowlWrap) return;
+        var base = activeBase();
+        bowlWrap.style.transform = 'scale(' + (base ? base.scale : 1) + ')';
+    }
+
     function selected() {
         return Array.prototype.slice.call(document.querySelectorAll('.kreasi-opt.is-checked'));
     }
+
     function state() {
-        var opt = base && base.selectedOptions ? base.selectedOptions[0] : null;
-        var baseId = opt && opt.value ? parseInt(opt.value, 10) : null;
-        var baseHarga = opt && opt.value ? parseFloat(opt.dataset.harga) || 0 : 0;
+        var base = activeBase();
+        var baseId = base && !isNaN(base.id) ? base.id : null;
+        var baseHarga = baseId ? base.harga : 0;
         var komponen = selected().map(function (el) {
-            return { id: parseInt(el.dataset.komponenId, 10), nama: el.dataset.nama || '', harga: parseFloat(el.dataset.harga) || 0 };
+            return {
+                id: parseInt(el.dataset.komponenId, 10),
+                nama: el.dataset.nama || '',
+                harga: parseFloat(el.dataset.harga) || 0,
+            };
         });
         return {
             baseId: baseId,
-            baseNama: opt && opt.value ? (opt.dataset.nama || '') : '',
-            baseFoto: opt && opt.value ? (opt.dataset.foto || '') : '',
+            baseNama: baseId ? base.nama : '',
+            baseFoto: baseId ? base.foto : '',
             harga: baseHarga + komponen.reduce(function (s, k) { return s + k.harga; }, 0),
             komponen: komponen,
         };
     }
+
+    function renderLayerPieces(el, checked) {
+        var layer = el.dataset.jenis === 'protein' ? proteinLayer : sayuranLayer;
+        if (!layer) return;
+        var komponenId = el.dataset.komponenId || '';
+
+        Array.prototype.slice.call(layer.querySelectorAll('.kreasi-piece')).forEach(function (node) {
+            if (node.dataset.komponenId === komponenId) {
+                node.remove();
+            }
+        });
+
+        if (!checked) return;
+
+        var slots = el.dataset.jenis === 'protein' ? PROTEIN_SLOTS : SAYURAN_SLOTS;
+        var foto = el.dataset.foto || '';
+        var fallbackClass = el.dataset.fallbackClass || (el.dataset.jenis === 'protein' ? 'f-chicken' : 'f-mixed');
+        var makeFallback = function () {
+            var span = document.createElement('span');
+            span.className = 'kreasi-food ' + fallbackClass;
+            span.style.display = 'block';
+            span.style.width = '100%';
+            span.style.height = '100%';
+            return span;
+        };
+
+        slots.forEach(function (slot, idx) {
+            var piece = document.createElement('div');
+            piece.className = 'kreasi-piece';
+            piece.dataset.komponenId = komponenId;
+            piece.style.top = slot.top + '%';
+            piece.style.left = slot.left + '%';
+            piece.style.width = slot.size + '%';
+            piece.style.height = slot.size + '%';
+            piece.style.transform = 'translateY(-14px) scale(0.55) rotate(' + slot.rotate + 'deg)';
+
+            if (foto) {
+                var img = document.createElement('img');
+                img.src = foto;
+                img.alt = '';
+                img.onerror = function () {
+                    img.replaceWith(makeFallback());
+                };
+                piece.appendChild(img);
+            } else {
+                piece.appendChild(makeFallback());
+            }
+
+            layer.appendChild(piece);
+
+            requestAnimationFrame(function () {
+                setTimeout(function () {
+                    if (!piece.isConnected) return;
+                    piece.classList.add('is-visible');
+                    piece.style.transform = 'translateY(0) scale(1) rotate(' + slot.rotate + 'deg)';
+                }, idx * 35);
+            });
+        });
+    }
+
     function refresh() {
         var s = state();
         if (count) count.textContent = s.komponen.length + ' bahan dipilih';
         if (price) price.textContent = s.baseId ? rupiah(s.harga) : '';
+        if (hint) {
+            hint.textContent = s.komponen.length === 0
+                ? 'Tap bahan di bawah untuk meracik saladmu'
+                : s.komponen.length + ' bahan dipilih · Siap dimasukkan keranjang';
+        }
+        updateBowlScale();
     }
-    document.querySelectorAll('.kreasi-opt').forEach(function (el) {
-        var toggle = function () {
-            el.classList.toggle('is-checked');
-            el.setAttribute('aria-pressed', el.classList.contains('is-checked') ? 'true' : 'false');
+
+    pills.forEach(function (pill) {
+        pill.addEventListener('click', function () {
+            pills.forEach(function (p) {
+                p.classList.remove('is-active');
+                p.setAttribute('aria-pressed', 'false');
+            });
+            pill.classList.add('is-active');
+            pill.setAttribute('aria-pressed', 'true');
             refresh();
-        };
-        el.addEventListener('click', toggle);
-        el.addEventListener('keydown', function (e) {
-            if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); toggle(); }
         });
     });
-    if (base) base.addEventListener('change', refresh);
+
+    document.querySelectorAll('.kreasi-opt').forEach(function (el) {
+        el.addEventListener('click', function () {
+            var isChecked = el.classList.toggle('is-checked');
+            el.setAttribute('aria-pressed', isChecked ? 'true' : 'false');
+            renderLayerPieces(el, isChecked);
+            refresh();
+        });
+    });
+
     if (add) add.addEventListener('click', function (e) {
         e.preventDefault();
         var s = state();
@@ -332,6 +450,7 @@
         if (window.hamtaSaveCart) window.hamtaSaveCart(cart);
         if (window.hamtaToast) window.hamtaToast('Kreasi salad berhasil dimasukkan ke keranjang');
     });
+
     refresh();
 })();
 </script>
