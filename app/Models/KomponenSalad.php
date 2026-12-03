@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Str;
 
 class KomponenSalad extends Model
 {
@@ -18,6 +19,30 @@ class KomponenSalad extends Model
         'deskripsi',
         'status_aktif',
     ];
+
+    /**
+     * Cek apakah komponen punya aset PNG transparan bawaan di public/images/kreasi.
+     */
+    public function defaultKreasiAssetPath(): ?string
+    {
+        $relativePath = 'images/kreasi/'.Str::slug($this->nama_komponen).'.png';
+
+        return file_exists(public_path($relativePath)) ? $relativePath : null;
+    }
+
+    /**
+     * Resolve URL gambar komponen: prioritaskan upload custom admin, lalu aset PNG bawaan.
+     */
+    public function resolveFotoUrl(): ?string
+    {
+        if ($this->foto) {
+            return asset('storage/'.$this->foto);
+        }
+
+        $defaultAsset = $this->defaultKreasiAssetPath();
+
+        return $defaultAsset ? asset($defaultAsset) : null;
+    }
 
     // Satu komponen salad bisa terdiri dari banyak bahan (lewat junction komponen_bahan)
     public function bahan()
