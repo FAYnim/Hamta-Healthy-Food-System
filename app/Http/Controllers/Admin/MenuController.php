@@ -58,9 +58,21 @@ class MenuController extends Controller
                 'nama_komponen' => $k->nama_komponen,
                 'jenis' => $k->jenis,
                 'harga_tambahan' => (float) $k->harga_tambahan,
-                'foto_url' => $k->foto ? Storage::url($k->foto) : null,
+                'foto_url' => $k->resolveFotoUrl(),
+                'foto_sumber' => $k->foto ? 'custom' : ($k->defaultKreasiAssetPath() ? 'default' : 'none'),
                 'status_aktif' => (bool) $k->status_aktif,
                 'bahan_names' => $k->bahan->pluck('nama_bahan')->values()->all(),
+            ])
+            ->values();
+
+        $saladDasar = Produk::where('bisa_dikustom', true)
+            ->orderBy('nama_produk')
+            ->get(['id_produk', 'nama_produk', 'harga_online', 'status_aktif'])
+            ->map(fn (Produk $p): array => [
+                'id_produk' => $p->id_produk,
+                'nama_produk' => $p->nama_produk,
+                'harga_online' => (float) $p->harga_online,
+                'status_aktif' => (bool) $p->status_aktif,
             ])
             ->values();
 
@@ -82,6 +94,7 @@ class MenuController extends Controller
             'cari' => $cari,
             'tab' => $tab,
             'komponen' => $komponen,
+            'salad_dasar' => $saladDasar,
             'bahan' => $bahan,
             'tab_counts' => [
                 'produk' => $produk->total(),

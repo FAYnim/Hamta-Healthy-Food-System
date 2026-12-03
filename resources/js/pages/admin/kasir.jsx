@@ -1,7 +1,9 @@
 import { Head, router, usePage } from '@inertiajs/react';
 import {
     Banknote,
+    ChevronDown,
     Image as ImageIcon,
+    Info,
     MapPin,
     Minus,
     PauseCircle,
@@ -10,6 +12,8 @@ import {
     Search,
     ShoppingCart,
     Tag,
+    Trash2,
+    UserPlus,
     X,
 } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
@@ -32,7 +36,6 @@ export default function Kasir({ produk = [], sayuran = [], protein = [], cabang_
         holdOrders,
         customerForm,
         setCustomerForm,
-        ajaxAlert,
         setAjaxAlert,
         addProduk,
         addCustom,
@@ -50,6 +53,9 @@ export default function Kasir({ produk = [], sayuran = [], protein = [], cabang_
     const [customOpen, setCustomOpen] = useState(false);
     const [submitting, setSubmitting] = useState(false);
     const [pressedId, setPressedId] = useState(null);
+    const [showCustomerInfo, setShowCustomerInfo] = useState(() =>
+        Boolean(customerForm.nama_pelanggan || customerForm.no_whatsapp)
+    );
 
     const searchRef = useRef(null);
 
@@ -112,6 +118,7 @@ export default function Kasir({ produk = [], sayuran = [], protein = [], cabang_
                 preserveScroll: true,
                 onSuccess: () => {
                     clearCartAndCustomer();
+                    setShowCustomerInfo(false);
                 },
                 onError: (errors) => {
                     const firstMsg = Object.values(errors).flat()[0] || 'Transaksi belum bisa disimpan.';
@@ -174,28 +181,7 @@ export default function Kasir({ produk = [], sayuran = [], protein = [], cabang_
                 </div>
             )}
 
-            {ajaxAlert && (
-                <div
-                    role="status"
-                    className={`flex items-center justify-between gap-3 text-sm font-semibold rounded-xl px-4 py-3 mb-4 ${
-                        ajaxAlert.type === 'success'
-                            ? 'bg-hamta-green/15 border border-hamta-green/40 text-[#2f6b2a]'
-                            : 'bg-hamta-red/15 border border-hamta-red/40 text-[#a13c3c]'
-                    }`}
-                >
-                    <span>{ajaxAlert.message}</span>
-                    <button
-                        type="button"
-                        onClick={() => setAjaxAlert(null)}
-                        className="p-1 rounded-lg hover:bg-black/5 cursor-pointer"
-                        aria-label="Tutup pesan"
-                    >
-                        <X className="w-4 h-4" />
-                    </button>
-                </div>
-            )}
-
-            {/* Hold Orders Bar */}
+            {/* Hold Orders Bar (disembunyikan sementara)
             {holdOrders.length > 0 && (
                 <div className="bg-white rounded-2xl p-3.5 shadow-sm border border-stone-100 mb-5 flex flex-wrap items-center gap-2">
                     <span className="text-xs font-bold text-hamta-gray uppercase tracking-wider mr-1">
@@ -226,6 +212,7 @@ export default function Kasir({ produk = [], sayuran = [], protein = [], cabang_
                     ))}
                 </div>
             )}
+            */}
 
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
                 {/* Left Column: Catalog */}
@@ -362,250 +349,270 @@ export default function Kasir({ produk = [], sayuran = [], protein = [], cabang_
                 </div>
 
                 {/* Right Column: Cart */}
-                <div className="lg:col-span-5 bg-white rounded-2xl p-4 sm:p-6 shadow-sm border border-stone-100 lg:sticky lg:top-6">
-                    <form onSubmit={handleSubmit} className="flex flex-col">
-                        <div className="flex items-center justify-between gap-2 mb-6">
-                            <div className="flex items-center gap-2.5">
-                                <ShoppingCart className="w-6 h-6 text-hamta-black" />
-                                <h3 className="text-xl font-bold text-hamta-black">Keranjang</h3>
+                <div className="lg:col-span-5 bg-white rounded-2xl p-4 sm:p-5 shadow-sm border border-stone-100 lg:sticky lg:top-4 lg:max-h-[calc(100vh-2rem)] lg:flex lg:flex-col lg:overflow-y-auto">
+                    <form onSubmit={handleSubmit} className="flex flex-col flex-1 min-h-0">
+                        <div className="flex items-center justify-between gap-2 mb-3 shrink-0">
+                            <div className="flex items-center gap-2 min-w-0">
+                                <ShoppingCart className="w-5 h-5 text-hamta-black shrink-0" />
+                                <h3 className="text-lg font-bold text-hamta-black">Keranjang</h3>
+                                <span
+                                    title={cabang_merr?.nama_cabang || 'MERR (Apartemen Bale Hinggil)'}
+                                    className="inline-flex items-center gap-1 text-[11px] font-semibold text-stone-600 bg-stone-100 px-2 py-0.5 rounded-full max-w-[140px]"
+                                >
+                                    <MapPin className="w-3 h-3 text-hamta-green shrink-0" />
+                                    <span className="truncate">{cabang_merr?.nama_cabang || 'MERR'}</span>
+                                </span>
                             </div>
 
+                            {/* Tombol Parkir disembunyikan sementara
                             {cart.length > 0 && (
                                 <button
                                     type="button"
                                     onClick={holdCurrentOrder}
-                                    className="inline-flex items-center gap-1.5 text-xs font-bold text-hamta-dark bg-hamta-cream hover:bg-stone-200/70 px-3 py-1.5 rounded-lg transition cursor-pointer"
+                                    className="inline-flex items-center gap-1.5 text-xs font-bold text-hamta-dark bg-hamta-cream hover:bg-stone-200/70 px-2.5 py-1.5 rounded-lg transition cursor-pointer shrink-0"
                                     title="Simpan sementara keranjang ini untuk melayani pembeli lain"
                                 >
                                     <PauseCircle className="w-3.5 h-3.5" />
                                     <span>Parkir</span>
                                 </button>
                             )}
+                            */}
                         </div>
 
-                        {cart.length === 0 ? (
-                            <div className="py-10 text-center text-hamta-gray text-sm">
-                                Belum ada item di keranjang.
-                            </div>
-                        ) : (
-                            <div className="space-y-4">
-                                {cart.map((item, index) => (
-                                    <div key={item.key} className="flex items-center justify-between gap-3">
-                                        <div className="flex items-center gap-3 min-w-0">
-                                            <div className="w-14 h-14 bg-[#D9D9D9] rounded-xl shrink-0 flex items-center justify-center overflow-hidden">
-                                                {item.foto_url ? (
-                                                    <img
-                                                        src={item.foto_url}
-                                                        alt={item.nama}
-                                                        className="w-full h-full object-cover"
-                                                    />
-                                                ) : (
-                                                    <ImageIcon className="w-5 h-5 text-stone-400" />
-                                                )}
-                                            </div>
-                                            <div className="min-w-0">
-                                                <h4 className="font-bold text-hamta-black text-sm truncate" title={item.nama}>
-                                                    {item.nama}
-                                                </h4>
-                                                <p className="text-xs text-hamta-gray font-medium mt-0.5">
-                                                    {formatRupiah(item.harga)}
-                                                </p>
-                                                {item.tipe === 'custom' && item.komponen.length > 0 && (
-                                                    <p className="text-[11px] text-hamta-gray mt-0.5 leading-snug">
-                                                        {item.komponen.map((k) => k.nama_komponen).join(', ')}
+                        <div className="lg:flex-1 lg:min-h-[120px] lg:overflow-y-auto lg:pr-1">
+                            {cart.length === 0 ? (
+                                <div className="py-8 text-center text-hamta-gray text-sm">
+                                    Belum ada item di keranjang.
+                                </div>
+                            ) : (
+                                <div className="divide-y divide-stone-100">
+                                    {cart.map((item, index) => (
+                                        <div key={item.key} className="flex items-center justify-between gap-3 py-2.5 first:pt-0 last:pb-0">
+                                            <div className="flex items-center gap-2.5 min-w-0">
+                                                <div className="w-10 h-10 bg-[#D9D9D9] rounded-lg shrink-0 flex items-center justify-center overflow-hidden">
+                                                    {item.foto_url ? (
+                                                        <img
+                                                            src={item.foto_url}
+                                                            alt={item.nama}
+                                                            className="w-full h-full object-cover"
+                                                        />
+                                                    ) : (
+                                                        <ImageIcon className="w-4 h-4 text-stone-400" />
+                                                    )}
+                                                </div>
+                                                <div className="min-w-0">
+                                                    <h4 className="font-bold text-hamta-black text-sm truncate" title={item.nama}>
+                                                        {item.nama}
+                                                    </h4>
+                                                    <p className="text-xs text-hamta-gray font-medium">
+                                                        {formatRupiah(item.harga)}
                                                     </p>
-                                                )}
-                                                <div className="flex items-center gap-1.5 mt-1.5">
-                                                    <button
-                                                        type="button"
-                                                        onClick={() => updateQty(index, -1)}
-                                                        aria-label={`Kurangi jumlah ${item.nama}`}
-                                                        className="w-6 h-6 rounded-md bg-hamta-green hover:bg-[#58a851] text-white flex items-center justify-center transition cursor-pointer"
-                                                    >
-                                                        <Minus className="w-3.5 h-3.5" />
-                                                    </button>
-                                                    <span className="text-xs font-bold px-1.5 text-hamta-black">
-                                                        {item.jumlah}
-                                                    </span>
-                                                    <button
-                                                        type="button"
-                                                        onClick={() => updateQty(index, 1)}
-                                                        aria-label={`Tambah jumlah ${item.nama}`}
-                                                        className="w-6 h-6 rounded-md bg-hamta-green hover:bg-[#58a851] text-white flex items-center justify-center transition cursor-pointer"
-                                                    >
-                                                        <Plus className="w-3.5 h-3.5" />
-                                                    </button>
+                                                    {item.tipe === 'custom' && item.komponen.length > 0 && (
+                                                        <p className="text-[11px] text-hamta-gray mt-0.5 leading-snug">
+                                                            {item.komponen.map((k) => k.nama_komponen).join(', ')}
+                                                        </p>
+                                                    )}
+                                                    <div className="flex items-center gap-1.5 mt-1">
+                                                        <button
+                                                            type="button"
+                                                            onClick={() => updateQty(index, -1)}
+                                                            aria-label={`Kurangi jumlah ${item.nama}`}
+                                                            className="w-6 h-6 rounded-md bg-hamta-green hover:bg-[#58a851] text-white flex items-center justify-center transition cursor-pointer"
+                                                        >
+                                                            <Minus className="w-3 h-3" />
+                                                        </button>
+                                                        <span className="text-xs font-bold px-1 text-hamta-black">
+                                                            {item.jumlah}
+                                                        </span>
+                                                        <button
+                                                            type="button"
+                                                            onClick={() => updateQty(index, 1)}
+                                                            aria-label={`Tambah jumlah ${item.nama}`}
+                                                            className="w-6 h-6 rounded-md bg-hamta-green hover:bg-[#58a851] text-white flex items-center justify-center transition cursor-pointer"
+                                                        >
+                                                            <Plus className="w-3 h-3" />
+                                                        </button>
+                                                    </div>
                                                 </div>
                                             </div>
-                                        </div>
 
-                                        <div className="text-right shrink-0">
-                                            <span className="font-bold text-sm text-hamta-black block">
-                                                {formatRupiah(item.harga * item.jumlah)}
-                                            </span>
-                                            <button
-                                                type="button"
-                                                onClick={() => removeItem(index)}
-                                                aria-label={`Hapus ${item.nama} dari keranjang`}
-                                                className="text-[11px] font-semibold text-hamta-red hover:underline mt-1 cursor-pointer"
-                                            >
-                                                Hapus
-                                            </button>
-                                        </div>
-                                    </div>
-                                ))}
-                            </div>
-                        )}
-
-                        <div className="mt-6 pt-4 border-t border-stone-200 space-y-2.5">
-                            <div className="flex justify-between text-sm text-hamta-black">
-                                <span>Sub-total</span>
-                                <span className="font-semibold">{formatRupiah(promoPreview.subtotal)}</span>
-                            </div>
-
-                            {promoPreview.totalDiskon > 0 && (
-                                <div className="space-y-1">
-                                    <div className="flex justify-between text-sm text-hamta-green font-semibold">
-                                        <span>Estimasi Diskon Promo</span>
-                                        <span>-{formatRupiah(promoPreview.totalDiskon)}</span>
-                                    </div>
-                                    {promoPreview.appliedPromos.map((p) => (
-                                        <div key={p.id_promo} className="flex justify-between text-xs text-hamta-gray">
-                                            <span>• {p.nama_promo}</span>
-                                            <span>-{formatRupiah(p.potongan)}</span>
+                                            <div className="flex items-center gap-2 shrink-0">
+                                                <span className="font-bold text-sm text-hamta-black">
+                                                    {formatRupiah(item.harga * item.jumlah)}
+                                                </span>
+                                                <button
+                                                    type="button"
+                                                    onClick={() => removeItem(index)}
+                                                    aria-label={`Hapus ${item.nama} dari keranjang`}
+                                                    title="Hapus item"
+                                                    className="p-1.5 text-stone-400 hover:text-hamta-red hover:bg-hamta-red/10 rounded-lg transition cursor-pointer"
+                                                >
+                                                    <Trash2 className="w-4 h-4" />
+                                                </button>
+                                            </div>
                                         </div>
                                     ))}
                                 </div>
                             )}
+                        </div>
 
-                            <div className="border-t border-stone-200 pt-3 flex justify-between text-base font-bold text-hamta-black">
+                        <div className="shrink-0 mt-3 pt-3 border-t border-stone-200 space-y-1.5">
+                            {promoPreview.totalDiskon > 0 && (
+                                <>
+                                    <div className="flex justify-between text-xs text-hamta-gray">
+                                        <span>Sub-total</span>
+                                        <span className="font-semibold text-hamta-black">{formatRupiah(promoPreview.subtotal)}</span>
+                                    </div>
+
+                                    <div className="space-y-0.5">
+                                        <div className="flex justify-between text-xs text-hamta-green font-semibold">
+                                            <span>Estimasi Diskon Promo</span>
+                                            <span>-{formatRupiah(promoPreview.totalDiskon)}</span>
+                                        </div>
+                                        {promoPreview.appliedPromos.map((p) => (
+                                            <div key={p.id_promo} className="flex justify-between text-[11px] text-hamta-gray">
+                                                <span>• {p.nama_promo}</span>
+                                                <span>-{formatRupiah(p.potongan)}</span>
+                                            </div>
+                                        ))}
+                                    </div>
+                                </>
+                            )}
+
+                            <div className={`flex justify-between items-baseline text-base font-bold text-hamta-black ${promoPreview.totalDiskon > 0 ? 'border-t border-stone-200 pt-2' : ''}`}>
                                 <span>Total</span>
-                                <span>{formatRupiah(promoPreview.totalBayar)}</span>
+                                <span className="text-lg">{formatRupiah(promoPreview.totalBayar)}</span>
                             </div>
                         </div>
 
-                        <div className="mt-4 pt-4 border-t border-stone-200 space-y-3">
+                        <div className="shrink-0 mt-3 pt-3 border-t border-stone-200 space-y-2.5">
                             <div>
-                                <label htmlFor="nama_pelanggan" className="block text-xs font-semibold text-hamta-black mb-1.5">
-                                    Nama Pelanggan <span className="font-normal text-hamta-gray">(opsional)</span>
-                                </label>
-                                <input
-                                    type="text"
-                                    id="nama_pelanggan"
-                                    value={customerForm.nama_pelanggan}
-                                    onChange={(e) =>
-                                        setCustomerForm((prev) => ({ ...prev, nama_pelanggan: e.target.value }))
-                                    }
-                                    placeholder="Walk-in"
-                                    maxLength={100}
-                                    className="w-full bg-white border border-stone-300 rounded-xl px-4 py-2.5 text-sm text-hamta-black placeholder-hamta-gray outline-none focus:border-hamta-green focus:ring-1 focus:ring-hamta-green"
-                                />
-                            </div>
-
-                            <div>
-                                <label htmlFor="no_whatsapp" className="block text-xs font-semibold text-hamta-black mb-1.5">
-                                    No. WhatsApp <span className="font-normal text-hamta-gray">(opsional)</span>
-                                </label>
-                                <input
-                                    type="text"
-                                    id="no_whatsapp"
-                                    value={customerForm.no_whatsapp}
-                                    onChange={(e) =>
-                                        setCustomerForm((prev) => ({ ...prev, no_whatsapp: e.target.value }))
-                                    }
-                                    placeholder="08xxxxxxxxxx"
-                                    maxLength={20}
-                                    inputMode="tel"
-                                    className="w-full bg-white border border-stone-300 rounded-xl px-4 py-2.5 text-sm text-hamta-black placeholder-hamta-gray outline-none focus:border-hamta-green focus:ring-1 focus:ring-hamta-green"
-                                />
-                            </div>
-
-                            <div>
-                                <span className="block text-xs font-semibold text-hamta-black mb-1.5">Cabang Outlet</span>
-                                <div className="flex items-center justify-between rounded-xl border border-stone-200 bg-stone-50 px-3.5 py-2.5">
-                                    <div className="flex items-center gap-2 min-w-0">
-                                        <MapPin className="w-4 h-4 text-hamta-green shrink-0" />
-                                        <span className="text-sm font-semibold text-hamta-black truncate">
-                                            {cabang_merr?.nama_cabang || 'MERR (Apartemen Bale Hinggil)'}
+                                <button
+                                    type="button"
+                                    onClick={() => setShowCustomerInfo((prev) => !prev)}
+                                    className="w-full flex items-center justify-between text-xs font-semibold text-hamta-dark hover:text-hamta-green py-1 transition cursor-pointer"
+                                >
+                                    <span className="inline-flex items-center gap-1.5">
+                                        <UserPlus className="w-3.5 h-3.5" />
+                                        <span>
+                                            {customerForm.nama_pelanggan || customerForm.no_whatsapp
+                                                ? `Pelanggan: ${customerForm.nama_pelanggan || customerForm.no_whatsapp}`
+                                                : 'Tambah info pelanggan (opsional)'}
                                         </span>
-                                    </div>
-                                    <span className="text-[10px] font-bold text-stone-500 bg-stone-200/80 px-2 py-0.5 rounded-full shrink-0">
-                                        Outlet Offline
                                     </span>
-                                </div>
+                                    <ChevronDown
+                                        className={`w-4 h-4 transition-transform duration-150 ${showCustomerInfo ? 'rotate-180' : ''}`}
+                                    />
+                                </button>
+
+                                {showCustomerInfo && (
+                                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 items-end mt-2">
+                                        <div>
+                                            <div className="flex items-center gap-1 mb-1">
+                                                <label htmlFor="nama_pelanggan" className="text-xs font-semibold text-hamta-black truncate">
+                                                    Nama Pelanggan
+                                                </label>
+                                                <span
+                                                    className="relative group inline-flex items-center text-hamta-gray hover:text-hamta-black cursor-help shrink-0"
+                                                    tabIndex={0}
+                                                    aria-label="Opsional"
+                                                >
+                                                    <Info className="w-3.5 h-3.5" />
+                                                    <span
+                                                        role="tooltip"
+                                                        className="pointer-events-none opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100 transition-opacity duration-150 absolute bottom-full left-1/2 -translate-x-1/2 mb-1.5 px-2 py-1 rounded-md bg-hamta-black text-white text-[10px] font-medium whitespace-nowrap shadow-md z-20"
+                                                    >
+                                                        Opsional
+                                                    </span>
+                                                </span>
+                                            </div>
+                                            <input
+                                                type="text"
+                                                id="nama_pelanggan"
+                                                value={customerForm.nama_pelanggan}
+                                                onChange={(e) =>
+                                                    setCustomerForm((prev) => ({ ...prev, nama_pelanggan: e.target.value }))
+                                                }
+                                                placeholder="Walk-in"
+                                                maxLength={100}
+                                                className="w-full bg-white border border-stone-300 rounded-xl px-3 py-2 text-sm text-hamta-black placeholder-hamta-gray outline-none focus:border-hamta-green focus:ring-1 focus:ring-hamta-green"
+                                            />
+                                        </div>
+
+                                        <div>
+                                            <div className="flex items-center gap-1 mb-1">
+                                                <label htmlFor="no_whatsapp" className="text-xs font-semibold text-hamta-black truncate">
+                                                    No. WhatsApp
+                                                </label>
+                                                <span
+                                                    className="relative group inline-flex items-center text-hamta-gray hover:text-hamta-black cursor-help shrink-0"
+                                                    tabIndex={0}
+                                                    aria-label="Opsional"
+                                                >
+                                                    <Info className="w-3.5 h-3.5" />
+                                                    <span
+                                                        role="tooltip"
+                                                        className="pointer-events-none opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100 transition-opacity duration-150 absolute bottom-full left-1/2 -translate-x-1/2 mb-1.5 px-2 py-1 rounded-md bg-hamta-black text-white text-[10px] font-medium whitespace-nowrap shadow-md z-20"
+                                                    >
+                                                        Opsional
+                                                    </span>
+                                                </span>
+                                            </div>
+                                            <input
+                                                type="text"
+                                                id="no_whatsapp"
+                                                value={customerForm.no_whatsapp}
+                                                onChange={(e) =>
+                                                    setCustomerForm((prev) => ({ ...prev, no_whatsapp: e.target.value }))
+                                                }
+                                                placeholder="08xxxxxxxxxx"
+                                                maxLength={20}
+                                                inputMode="tel"
+                                                className="w-full bg-white border border-stone-300 rounded-xl px-3 py-2 text-sm text-hamta-black placeholder-hamta-gray outline-none focus:border-hamta-green focus:ring-1 focus:ring-hamta-green"
+                                            />
+                                        </div>
+                                    </div>
+                                )}
                             </div>
 
-                            <div>
-                                <span className="block text-xs font-semibold text-hamta-black mb-1.5">Metode Bayar</span>
-                                <div className="grid grid-cols-2 gap-2.5 items-stretch">
-                                    {[
-                                        { value: 'tunai', title: 'Tunai (Cash)', sub: 'Uang Tunai', Icon: Banknote },
-                                        { value: 'qris', title: 'QRIS (Cashless)', sub: 'Scan QRIS / EDC', Icon: QrCode },
-                                    ].map(({ value, title, sub, Icon }) => {
-                                        const active = customerForm.metode_bayar === value;
-                                        return (
-                                            <label key={value} className="cursor-pointer block h-full">
-                                                <input
-                                                    type="radio"
-                                                    name="metode_bayar"
-                                                    value={value}
-                                                    checked={active}
-                                                    onChange={() =>
-                                                        setCustomerForm((prev) => ({ ...prev, metode_bayar: value }))
-                                                    }
-                                                    className="sr-only"
-                                                />
-                                                <div
-                                                    className={`h-full flex items-center justify-between gap-2 p-3 rounded-xl border-2 transition select-none ${
-                                                        active
-                                                            ? 'border-hamta-green bg-hamta-green/10 shadow-xs'
-                                                            : 'border-stone-200 bg-white hover:border-stone-300'
-                                                    }`}
-                                                >
-                                                    <div className="flex items-center gap-2.5 min-w-0 flex-1">
-                                                        <div
-                                                            className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 transition ${
-                                                                active
-                                                                    ? 'bg-hamta-green text-white'
-                                                                    : 'bg-stone-100 text-stone-600'
-                                                            }`}
-                                                        >
-                                                            <Icon className="w-4 h-4" />
-                                                        </div>
-                                                        <div className="min-w-0 flex-1">
-                                                            <span className="block text-xs font-bold text-hamta-black truncate">
-                                                                {title}
-                                                            </span>
-                                                            <span className="block text-[11px] text-stone-500 truncate">
-                                                                {sub}
-                                                            </span>
-                                                        </div>
-                                                    </div>
-                                                    <div
-                                                        className={`w-4 h-4 rounded-full border-2 flex items-center justify-center shrink-0 transition ${
-                                                            active
-                                                                ? 'border-hamta-green bg-hamta-green'
-                                                                : 'border-stone-300 bg-white'
-                                                        }`}
-                                                    >
-                                                        <div
-                                                            className={`w-1.5 h-1.5 rounded-full transition ${
-                                                                active ? 'bg-white' : 'bg-transparent'
-                                                            }`}
-                                                        />
-                                                    </div>
-                                                </div>
-                                            </label>
-                                        );
-                                    })}
-                                </div>
+                            <div className="grid grid-cols-2 gap-2.5">
+                                {[
+                                    { value: 'tunai', label: 'Tunai', Icon: Banknote },
+                                    { value: 'qris', label: 'QRIS', Icon: QrCode },
+                                ].map(({ value, label, Icon }) => {
+                                    const active = customerForm.metode_bayar === value;
+                                    return (
+                                        <label key={value} className="cursor-pointer block">
+                                            <input
+                                                type="radio"
+                                                name="metode_bayar"
+                                                value={value}
+                                                checked={active}
+                                                onChange={() =>
+                                                    setCustomerForm((prev) => ({ ...prev, metode_bayar: value }))
+                                                }
+                                                className="sr-only"
+                                            />
+                                            <div
+                                                className={`flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl border-2 transition select-none ${
+                                                    active
+                                                        ? 'border-hamta-green bg-hamta-green/10 text-hamta-dark'
+                                                        : 'border-stone-200 bg-white text-stone-600 hover:border-stone-300'
+                                                }`}
+                                            >
+                                                <Icon className={`w-4 h-4 shrink-0 ${active ? 'text-hamta-green' : 'text-stone-500'}`} />
+                                                <span className="text-sm font-bold">{label}</span>
+                                            </div>
+                                        </label>
+                                    );
+                                })}
                             </div>
                         </div>
 
                         <button
                             type="submit"
                             disabled={cart.length === 0 || submitting}
-                            className="w-full bg-hamta-green hover:bg-[#58a851] disabled:hover:bg-hamta-green text-white font-bold text-base rounded-xl py-3.5 shadow-sm transition mt-5 disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
+                            className="shrink-0 w-full bg-hamta-green hover:bg-[#58a851] disabled:hover:bg-hamta-green text-white font-bold text-base rounded-xl py-3 shadow-sm transition mt-3 disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
                         >
                             {submitting ? 'Memproses...' : 'Tambah Pesanan'}
                         </button>

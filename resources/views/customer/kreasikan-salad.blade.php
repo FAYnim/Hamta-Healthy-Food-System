@@ -208,11 +208,7 @@
             <div class="kreasi-grid">
                 @forelse ($section['items'] as $item)
                     @php
-                        $slug = \Illuminate\Support\Str::slug($item->nama_komponen);
-                        $kreasiRel = 'images/kreasi/' . $slug . '.png';
-                        $fotoUrl = file_exists(public_path($kreasiRel))
-                            ? asset($kreasiRel)
-                            : ($item->foto ? asset('storage/' . $item->foto) : '');
+                        $fotoUrl = $item->resolveFotoUrl() ?? '';
                         $fallbackClass = $foodClass($item->nama_komponen, $section['jenis']);
                     @endphp
                     <button
