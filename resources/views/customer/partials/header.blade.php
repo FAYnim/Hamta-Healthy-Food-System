@@ -396,12 +396,18 @@
         }
     }
 
-    function showToast(msg) {
+    function showToast(msg, type) {
         var wrap = document.getElementById('hamta-toast-wrap');
         if (!wrap) return;
         var el = document.createElement('div');
         el.className = 'hamta-toast';
-        el.innerHTML = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg><span></span>';
+        if (type === 'error') {
+            el.style.background = 'var(--color-hamta-red)';
+            el.innerHTML = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg><span></span>';
+        } else {
+            el.style.background = 'var(--color-hamta-green)';
+            el.innerHTML = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg><span></span>';
+        }
         el.querySelector('span').textContent = msg;
         wrap.appendChild(el);
         setTimeout(function () {
