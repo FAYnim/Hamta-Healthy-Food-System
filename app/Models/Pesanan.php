@@ -105,7 +105,7 @@ class Pesanan extends Model
         }
 
         try {
-            if (now()->greaterThanOrEqualTo(Carbon::parse($expiryTime))) {
+            if (now()->greaterThanOrEqualTo(Carbon::parse($expiryTime, 'UTC'))) {
                 $this->update([
                     'status_pembayaran' => 'expired',
                     'status_pesanan' => 'batal',

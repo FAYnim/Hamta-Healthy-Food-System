@@ -12,6 +12,7 @@ use App\Models\Produk;
 use App\Models\Promo;
 use App\Services\MidtransService;
 use App\Services\PromoService;
+use Carbon\Carbon;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -303,7 +304,9 @@ class KasirController extends Controller
             'metode_bayar' => $pesanan->metode_bayar,
             'total_bayar' => (float) $pesanan->total_bayar,
             'qr_url' => $this->extractQrUrl($pesanan->midtrans_response ?? []),
-            'expiry_time' => $pesanan->midtrans_response['expiry_time'] ?? null,
+            'expiry_time' => ! empty($pesanan->midtrans_response['expiry_time'])
+                ? Carbon::parse($pesanan->midtrans_response['expiry_time'], 'UTC')->timezone('Asia/Jakarta')->toIso8601String()
+                : null,
             'is_expired' => $isExpired || $pesanan->status_pembayaran === 'expired',
         ]);
     }
@@ -410,7 +413,9 @@ class KasirController extends Controller
                 'total_bayar' => (float) $pesanan->total_bayar,
                 'nama_promo' => $namaPromo,
                 'qr_url' => $this->extractQrUrl($charge),
-                'expiry_time' => $charge['expiry_time'] ?? null,
+                'expiry_time' => ! empty($charge['expiry_time'])
+                    ? Carbon::parse($charge['expiry_time'], 'UTC')->timezone('Asia/Jakarta')->toIso8601String()
+                    : null,
                 'status_pembayaran' => 'pending',
             ]);
         } catch (\Throwable $e) {

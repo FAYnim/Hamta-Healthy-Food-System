@@ -79,7 +79,7 @@ class StatusPesananController extends Controller
         $isExpired = false;
         if ($expiryTime && in_array($pesanan->status_pembayaran, ['menunggu_verifikasi', 'pending'])) {
             try {
-                if (now()->greaterThanOrEqualTo(Carbon::parse($expiryTime))) {
+                if (now()->greaterThanOrEqualTo(Carbon::parse($expiryTime, 'UTC'))) {
                     $isExpired = true;
                     $pesanan->batalkanJikaExpired();
                 }
@@ -103,7 +103,7 @@ class StatusPesananController extends Controller
             'nama_cabang' => $pesanan->cabang?->nama_cabang ?? 'Cabang Hamta',
             'metode_bayar' => $pesanan->metode_bayar,
             'qr_url' => $qrUrl,
-            'expiry_time' => $expiryTime,
+            'expiry_time' => $expiryTime ? Carbon::parse($expiryTime, 'UTC')->timezone('Asia/Jakarta')->toIso8601String() : null,
             'is_expired' => $isExpired,
             'bukti_bayar' => $pesanan->bukti_bayar ? asset('storage/'.$pesanan->bukti_bayar) : null,
             'qris_statis_img' => Pengaturan::getQrisStatis() ? asset('storage/'.Pengaturan::getQrisStatis()) : null,

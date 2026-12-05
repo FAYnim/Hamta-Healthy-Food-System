@@ -11,6 +11,7 @@ use App\Models\Pesanan;
 use App\Models\Produk;
 use App\Services\MidtransService;
 use App\Services\PromoService;
+use Carbon\Carbon;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -123,7 +124,7 @@ class CheckoutController extends Controller
                     'status_pesanan' => $pesanan->status_pesanan,
                     'status_pembayaran' => $pesanan->status_pembayaran,
                     'qr_url' => $qrUrl,
-                    'expiry_time' => $expiryTime,
+                    'expiry_time' => $expiryTime ? Carbon::parse($expiryTime, 'UTC')->timezone('Asia/Jakarta')->toIso8601String() : null,
                     'midtrans_order_id' => $pesanan->midtrans_order_id,
                     'created_at' => $pesanan->created_at?->format('d M Y, H:i') ?? now()->format('d M Y, H:i'),
                 ], 201);

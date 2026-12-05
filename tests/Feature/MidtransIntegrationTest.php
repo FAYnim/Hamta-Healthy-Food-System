@@ -7,6 +7,7 @@ use App\Models\Cabang;
 use App\Models\Pesanan;
 use App\Models\Produk;
 use App\Services\MidtransService;
+use Carbon\Carbon;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
@@ -529,7 +530,7 @@ class MidtransIntegrationTest extends TestCase
                 'ok' => true,
                 'kode_pesanan' => 'HMT-261108-EXP1',
                 'qr_url' => $fakeQrUrl,
-                'expiry_time' => $pastExpiry,
+                'expiry_time' => Carbon::parse($pastExpiry, 'UTC')->timezone('Asia/Jakarta')->toIso8601String(),
                 'is_expired' => true,
             ]);
     }

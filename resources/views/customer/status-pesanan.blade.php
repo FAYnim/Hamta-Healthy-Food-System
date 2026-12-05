@@ -248,7 +248,7 @@
                             $isExpiredInitial = false;
                             if ($expiryTime && in_array($pesanan->status_pembayaran, ['menunggu_verifikasi', 'pending'])) {
                                 try {
-                                    $isExpiredInitial = now()->greaterThanOrEqualTo(\Carbon\Carbon::parse($expiryTime));
+                                    $isExpiredInitial = now()->greaterThanOrEqualTo(\Carbon\Carbon::parse($expiryTime, 'UTC'));
                                 } catch (\Throwable) {
                                     $isExpiredInitial = false;
                                 }
@@ -571,7 +571,7 @@
     var orderCode = @json($pesanan->kode_pesanan);
     var curStatus = @json($pesanan->status_pesanan);
     var curPayStatus = @json($pesanan->status_pembayaran);
-    var initialExpiry = @json($expiryTime ? \Carbon\Carbon::parse($expiryTime)->toISOString() : null);
+    var initialExpiry = @json($expiryTime ? \Carbon\Carbon::parse($expiryTime, 'UTC')->toISOString() : null);
     var countdownTimer = null;
 
     function startCountdown(expiryIso) {
@@ -620,9 +620,22 @@
     function updateView(data) {
         if (!data || !data.ok) return;
 
+        var prevPayStatus = curPayStatus;
         var changed = (data.status_pesanan !== curStatus) || (data.status_pembayaran !== curPayStatus);
         curStatus = data.status_pesanan;
         curPayStatus = data.status_pembayaran;
+
+        // Toast sekali saat transisi status pembayaran (bandingkan dengan status polling sebelumnya)
+        var payToastShown = false;
+        if (prevPayStatus !== data.status_pembayaran) {
+            if ((prevPayStatus === 'pending' || prevPayStatus === 'menunggu_verifikasi') && data.status_pembayaran === 'terverifikasi') {
+                if (window.hamtaToast) window.hamtaToast('Pembayaran berhasil! Pesanan Anda sedang diproses.');
+                payToastShown = true;
+            } else if (data.status_pembayaran === 'ditolak' || data.status_pembayaran === 'expired') {
+                if (window.hamtaToast) window.hamtaToast('Pembayaran gagal/kedaluwarsa.', 'error');
+                payToastShown = true;
+            }
+        }
 
         var titleEl = document.getElementById('tr-status-title');
         var subEl = document.getElementById('tr-status-sub');
@@ -736,7 +749,7 @@
         if (totVal) totVal.textContent = rupiah(data.total_bayar);
         if (botTot) botTot.textContent = rupiah(data.total_bayar);
 
-        if (changed && window.hamtaToast) {
+        if (changed && !payToastShown && window.hamtaToast) {
             window.hamtaToast('Status pesanan diperbarui: ' + cur.title);
         }
     }

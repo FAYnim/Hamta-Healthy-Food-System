@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use Exception;
+use Illuminate\Support\Carbon;
 use Midtrans\Config;
 use Midtrans\CoreApi;
 
@@ -96,10 +97,12 @@ class MidtransService
             $response['qr_url'] = $qrUrl;
         }
 
-        // Pastikan expiry_time selalu terisi untuk kebutuhan countdown di client
-        if (empty($response['expiry_time'])) {
-            $response['expiry_time'] = now()->timezone('Asia/Jakarta')->addMinutes($expiryMinutes)->format('Y-m-d H:i:s');
-        }
+        // Simpan expiry_time di database dalam UTC (Midtrans memakai WIB Asia/Jakarta)
+        $expiryRaw = $response['expiry_time'] ?? null;
+        $expiryWib = $expiryRaw
+            ? Carbon::parse($expiryRaw, 'Asia/Jakarta')
+            : now('Asia/Jakarta')->addMinutes($expiryMinutes);
+        $response['expiry_time'] = $expiryWib->utc()->format('Y-m-d H:i:s');
 
         return $response;
     }
@@ -110,7 +113,7 @@ class MidtransService
      */
     public function verifySignature(string $orderId, string $statusCode, string $grossAmount, string $signatureKey): bool
     {
-        $serverKey = (string) config('services.midtrans.server_key');
+        $serverKey = (string) config('services.midtrans.signature_secret_key');
         $expected = hash('sha512', $orderId.$statusCode.$grossAmount.$serverKey);
 
         return hash_equals($expected, $signatureKey);
