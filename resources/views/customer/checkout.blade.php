@@ -1002,8 +1002,17 @@
                 <div style="width:40px;height:40px;border-radius:50%;background:#fee2e2;color:#dc2626;display:inline-flex;align-items:center;justify-content:center;margin-bottom:8px">
                     <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
                 </div>
-                <h4 style="margin:0 0 4px;font-size:14px;font-weight:800;color:#991b1b">Waktu Pembayaran Telah Habis</h4>
-                <p style="margin:0 0 12px;font-size:12px;color:#6f6a5f">Kode QRIS ini telah kedaluwarsa. Silakan buat pesanan baru.</p>
+                <h4 id="success-expired-title" style="margin:0 0 4px;font-size:14px;font-weight:800;color:#991b1b">Waktu Pembayaran Telah Habis</h4>
+                <p id="success-expired-desc" style="margin:0 0 12px;font-size:12px;color:#6f6a5f">Kode QRIS ini telah kedaluwarsa. Silakan buat pesanan baru.</p>
+            </div>
+
+            <!-- Wadah Jika Pembayaran Berhasil (live update dari polling) -->
+            <div id="success-paid-box" style="display:none;margin:16px 0;padding:26px 18px;background:#eef5ea;border:2px solid var(--primary);border-radius:14px;text-align:center">
+                <div style="width:44px;height:44px;border-radius:50%;background:#65BD5E;color:#fff;display:inline-flex;align-items:center;justify-content:center;margin-bottom:10px">
+                    <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>
+                </div>
+                <h4 style="margin:0 0 4px;font-size:15px;font-weight:800;color:var(--green)">Pembayaran Berhasil ✓</h4>
+                <p style="margin:0;font-size:12.5px;color:#4a5a52">Pesanan sedang diproses di dapur Hamta.</p>
             </div>
         </section>
 
@@ -1547,30 +1556,103 @@
         // Live Polling ke Resto saat tampilan sukses terbuka
         if (order.kode_pesanan) {
             var pollOrderCode = order.kode_pesanan;
-            var pollCheckoutInterval = setInterval(function () {
+            var pollCheckoutInterval = null;
+            var paidBox = document.getElementById('success-paid-box');
+            var expiredTitleEl = document.getElementById('success-expired-title');
+            var expiredDescEl = document.getElementById('success-expired-desc');
+            var heroHeaderEl = document.querySelector('#co-payment-hero-section .co-pay-hero-header');
+            var amountBoxEl = document.querySelector('#co-payment-hero-section .co-amount-box');
+            var toastLunasShown = false;
+            var toastGagalShown = false;
+
+            function stopCheckoutPolling() {
+                if (pollCheckoutInterval) {
+                    clearInterval(pollCheckoutInterval);
+                    pollCheckoutInterval = null;
+                }
+            }
+
+            function stopSuccessCountdown() {
+                if (successCountdownTimer) {
+                    clearInterval(successCountdownTimer);
+                    successCountdownTimer = null;
+                }
+            }
+
+            function hideQrBoxes() {
+                if (qrLoadingBox) qrLoadingBox.style.display = 'none';
+                if (qrSuccessBox) qrSuccessBox.style.display = 'none';
+                if (qrFallbackBox) qrFallbackBox.style.display = 'none';
+                if (qrExpiredBox) qrExpiredBox.style.display = 'none';
+            }
+
+            function pollCheckoutStatus() {
                 fetch("{{ url('api/pesanan') }}/" + encodeURIComponent(pollOrderCode) + "/status")
                     .then(function (res) { return res.json(); })
                     .then(function (data) {
                         if (!data || !data.ok) return;
 
-                        if (data.is_expired || data.status_pembayaran === 'expired' || data.status_pembayaran === 'ditolak') {
-                            if (qrSuccessBox) qrSuccessBox.style.display = 'none';
-                            if (qrExpiredBox && order.metode_bayar === 'midtrans') qrExpiredBox.style.display = 'block';
-                        }
+                        var statusBayar = data.status_pembayaran;
+                        var isLunas = (statusBayar === 'terverifikasi' || statusBayar === 'settlement');
+                        var isGagal = (statusBayar === 'ditolak' || statusBayar === 'expired' || statusBayar === 'gagal' || data.is_expired);
+
+                        // Update badge status pembayaran
                         if (payEl) {
-                            if (data.status_pembayaran === 'terverifikasi' || data.status_pembayaran === 'settlement') {
+                            if (isLunas) {
                                 payEl.className = 'co-badge-status co-badge-verified';
+                                payEl.style.background = '';
+                                payEl.style.color = '';
                                 payEl.textContent = data.metode_bayar === 'midtrans' ? 'QRIS Otomatis — Lunas' : 'QRIS — Terverifikasi (Lunas)';
-                            } else if (data.status_pembayaran === 'ditolak') {
+                            } else if (isGagal) {
                                 payEl.className = 'co-badge-status';
                                 payEl.style.background = '#fee2e2';
                                 payEl.style.color = '#b91c1c';
-                                payEl.textContent = 'Pembayaran Ditolak';
+                                payEl.textContent = 'Pembayaran Ditolak / Kedaluwarsa';
                             } else {
                                 payEl.className = 'co-badge-status co-badge-pending';
-                                payEl.textContent = 'QRIS — Menunggu Verifikasi Admin';
+                                payEl.style.background = '';
+                                payEl.style.color = '';
+                                payEl.textContent = data.metode_bayar === 'midtrans' ? 'QRIS Otomatis — Menunggu Pembayaran' : 'QRIS — Menunggu Verifikasi Admin';
                             }
                         }
+
+                        // Update section QR sesuai status final
+                        if (isLunas) {
+                            stopSuccessCountdown();
+                            hideQrBoxes();
+                            if (heroHeaderEl) heroHeaderEl.style.display = 'none';
+                            if (amountBoxEl) amountBoxEl.style.display = 'none';
+                            if (paidBox) paidBox.style.display = 'block';
+                            if (!toastLunasShown) {
+                                toastLunasShown = true;
+                                if (window.hamtaToast) window.hamtaToast('Pembayaran berhasil! Pesanan Anda sedang diproses.');
+                            }
+                            stopCheckoutPolling();
+                        } else if (isGagal) {
+                            stopSuccessCountdown();
+                            hideQrBoxes();
+                            if (heroHeaderEl) heroHeaderEl.style.display = 'none';
+                            if (amountBoxEl) amountBoxEl.style.display = 'none';
+                            if (paidBox) paidBox.style.display = 'none';
+                            if (qrExpiredBox) {
+                                var pesanGagal = statusBayar === 'ditolak' ? 'Pembayaran gagal, silakan buat pesanan baru.' : 'Pembayaran kedaluwarsa, silakan buat pesanan baru.';
+                                if (expiredTitleEl) {
+                                    expiredTitleEl.textContent = statusBayar === 'ditolak' ? 'Pembayaran Ditolak' : 'Waktu Pembayaran Telah Habis';
+                                }
+                                if (expiredDescEl) {
+                                    expiredDescEl.textContent = statusBayar === 'ditolak'
+                                        ? 'Pembayaran gagal/kedaluwarsa, silakan buat pesanan baru.'
+                                        : 'Kode QRIS ini telah kedaluwarsa. Silakan buat pesanan baru.';
+                                }
+                                qrExpiredBox.style.display = 'block';
+                                if (!toastGagalShown) {
+                                    toastGagalShown = true;
+                                    if (window.hamtaToast) window.hamtaToast(pesanGagal, 'error');
+                                }
+                            }
+                            stopCheckoutPolling();
+                        }
+
                         var stepNote = document.getElementById('success-status-note');
                         var steps = document.querySelectorAll('.co-step');
                         if (data.status_pesanan === 'diproses') {
@@ -1593,7 +1675,10 @@
                         }
                     })
                     .catch(function () {});
-            }, 4000);
+            }
+
+            pollCheckoutStatus();
+            pollCheckoutInterval = setInterval(pollCheckoutStatus, 4000);
         }
 
         var copyBtn = document.getElementById('success-copy-btn');
