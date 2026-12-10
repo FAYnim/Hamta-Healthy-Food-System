@@ -852,7 +852,7 @@
             <div id="success-fallback-qr-box" style="display:none;margin:16px 0;padding:22px 18px;background:#fff;border:2px solid #f59e0b;border-radius:14px;text-align:center;box-shadow:0 6px 20px rgba(245,158,11,.1)">
                 <div style="display:inline-flex;align-items:center;gap:7px;background:#fef3c7;border:1px solid #fde68a;padding:5px 14px;border-radius:20px;font-size:11.5px;font-weight:800;color:#92400e;margin-bottom:12px">
                     <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
-                    <span>Pembayaran Dialihkan ke QRIS Statis</span>
+                    <span id="success-fallback-badge-text">Pembayaran Dialihkan ke QRIS Statis</span>
                 </div>
 
                 <h3 style="margin:0 0 3px;font-size:16px;font-weight:800;color:var(--ink)">HAMTA HEALTHY FOOD</h3>
@@ -862,106 +862,11 @@
                 <!-- Barcode SVG QRIS Statis -->
                 <div style="display:inline-block;padding:12px;background:#fbf8f0;border-radius:14px;border:1px dashed rgba(11,65,43,.3);box-shadow:0 2px 8px rgba(0,0,0,.04);margin-bottom:12px">
                     @if (!empty($qrisStatis))
-                        <img src="{{ asset('storage/'.$qrisStatis) }}" alt="QRIS Hamta Healthy Food" style="width:200px;height:200px;object-fit:contain;border-radius:10px;background:#fff;box-shadow:0 2px 8px rgba(0,0,0,.06);padding:8px;margin:0 auto;display:block;">
+                        <img id="success-fallback-qris-img" src="{{ asset('storage/'.$qrisStatis) }}" alt="QRIS Hamta Healthy Food" style="width:200px;height:200px;object-fit:contain;border-radius:10px;background:#fff;box-shadow:0 2px 8px rgba(0,0,0,.06);padding:8px;margin:0 auto;display:block;">
                     @else
-                    <svg width="200" height="200" viewBox="0 0 260 260" fill="none" xmlns="http://www.w3.org/2000/svg" style="border-radius:10px;background:#fff;box-shadow:0 2px 8px rgba(0,0,0,.06);padding:8px">
-                        <rect x="20" y="20" width="56" height="56" rx="8" fill="#0B412B"/>
-                        <rect x="28" y="28" width="40" height="40" rx="4" fill="#fff"/>
-                        <rect x="36" y="36" width="24" height="24" rx="3" fill="#0B412B"/>
-
-                        <rect x="184" y="20" width="56" height="56" rx="8" fill="#0B412B"/>
-                        <rect x="192" y="28" width="40" height="40" rx="4" fill="#fff"/>
-                        <rect x="200" y="36" width="24" height="24" rx="3" fill="#0B412B"/>
-
-                        <rect x="20" y="184" width="56" height="56" rx="8" fill="#0B412B"/>
-                        <rect x="28" y="192" width="40" height="40" rx="4" fill="#fff"/>
-                        <rect x="36" y="200" width="24" height="24" rx="3" fill="#0B412B"/>
-
-                        <rect x="84" y="44" width="8" height="8" fill="#0B412B"/>
-                        <rect x="100" y="44" width="8" height="8" fill="#0B412B"/>
-                        <rect x="116" y="44" width="8" height="8" fill="#0B412B"/>
-                        <rect x="132" y="44" width="8" height="8" fill="#0B412B"/>
-                        <rect x="148" y="44" width="8" height="8" fill="#0B412B"/>
-                        <rect x="164" y="44" width="8" height="8" fill="#0B412B"/>
-
-                        <rect x="44" y="84" width="8" height="8" fill="#0B412B"/>
-                        <rect x="44" y="100" width="8" height="8" fill="#0B412B"/>
-                        <rect x="44" y="116" width="8" height="8" fill="#0B412B"/>
-                        <rect x="44" y="132" width="8" height="8" fill="#0B412B"/>
-                        <rect x="44" y="148" width="8" height="8" fill="#0B412B"/>
-                        <rect x="44" y="164" width="8" height="8" fill="#0B412B"/>
-
-                        <rect x="88" y="24" width="12" height="12" fill="#0B412B"/>
-                        <rect x="108" y="24" width="12" height="12" fill="#0B412B"/>
-                        <rect x="136" y="24" width="12" height="12" fill="#0B412B"/>
-                        <rect x="156" y="24" width="12" height="12" fill="#0B412B"/>
-
-                        <rect x="84" y="64" width="16" height="8" fill="#0B412B"/>
-                        <rect x="108" y="64" width="8" height="16" fill="#0B412B"/>
-                        <rect x="124" y="64" width="16" height="8" fill="#0B412B"/>
-                        <rect x="148" y="64" width="16" height="16" fill="#0B412B"/>
-
-                        <rect x="20" y="88" width="12" height="12" fill="#0B412B"/>
-                        <rect x="64" y="88" width="12" height="12" fill="#0B412B"/>
-                        <rect x="88" y="88" width="12" height="12" fill="#0B412B"/>
-                        <rect x="168" y="88" width="12" height="12" fill="#0B412B"/>
-                        <rect x="188" y="88" width="12" height="12" fill="#0B412B"/>
-                        <rect x="228" y="88" width="12" height="12" fill="#0B412B"/>
-
-                        <rect x="24" y="108" width="12" height="12" fill="#0B412B"/>
-                        <rect x="60" y="108" width="16" height="8" fill="#0B412B"/>
-                        <rect x="84" y="108" width="12" height="12" fill="#0B412B"/>
-                        <rect x="164" y="108" width="12" height="12" fill="#0B412B"/>
-                        <rect x="196" y="108" width="12" height="12" fill="#0B412B"/>
-                        <rect x="216" y="108" width="24" height="12" fill="#0B412B"/>
-
-                        <rect x="20" y="128" width="12" height="12" fill="#0B412B"/>
-                        <rect x="60" y="128" width="16" height="8" fill="#0B412B"/>
-                        <rect x="164" y="128" width="16" height="16" fill="#0B412B"/>
-                        <rect x="188" y="128" width="12" height="12" fill="#0B412B"/>
-                        <rect x="216" y="128" width="16" height="12" fill="#0B412B"/>
-
-                        <rect x="24" y="148" width="12" height="12" fill="#0B412B"/>
-                        <rect x="64" y="148" width="12" height="12" fill="#0B412B"/>
-                        <rect x="88" y="148" width="12" height="12" fill="#0B412B"/>
-                        <rect x="164" y="148" width="12" height="12" fill="#0B412B"/>
-                        <rect x="196" y="148" width="12" height="12" fill="#0B412B"/>
-                        <rect x="228" y="148" width="12" height="12" fill="#0B412B"/>
-
-                        <rect x="24" y="168" width="12" height="8" fill="#0B412B"/>
-                        <rect x="60" y="168" width="16" height="12" fill="#0B412B"/>
-                        <rect x="84" y="168" width="20" height="12" fill="#0B412B"/>
-                        <rect x="120" y="168" width="16" height="12" fill="#0B412B"/>
-                        <rect x="144" y="168" width="16" height="12" fill="#0B412B"/>
-                        <rect x="176" y="168" width="24" height="12" fill="#0B412B"/>
-                        <rect x="212" y="168" width="16" height="12" fill="#0B412B"/>
-
-                        <rect x="88" y="188" width="12" height="12" fill="#0B412B"/>
-                        <rect x="108" y="188" width="12" height="12" fill="#0B412B"/>
-                        <rect x="128" y="188" width="12" height="12" fill="#0B412B"/>
-                        <rect x="156" y="188" width="12" height="12" fill="#0B412B"/>
-                        <rect x="180" y="188" width="28" height="28" rx="4" fill="#0B412B"/>
-                        <rect x="188" y="196" width="12" height="12" rx="2" fill="#fff"/>
-                        <rect x="192" y="200" width="4" height="4" fill="#0B412B"/>
-                        <rect x="220" y="188" width="16" height="12" fill="#0B412B"/>
-
-                        <rect x="88" y="208" width="12" height="16" fill="#0B412B"/>
-                        <rect x="108" y="208" width="20" height="8" fill="#0B412B"/>
-                        <rect x="136" y="208" width="12" height="16" fill="#0B412B"/>
-                        <rect x="220" y="208" width="20" height="12" fill="#0B412B"/>
-
-                        <rect x="88" y="228" width="24" height="12" fill="#0B412B"/>
-                        <rect x="120" y="228" width="16" height="12" fill="#0B412B"/>
-                        <rect x="144" y="228" width="28" height="12" fill="#0B412B"/>
-                        <rect x="180" y="228" width="12" height="12" fill="#0B412B"/>
-                        <rect x="204" y="228" width="20" height="12" fill="#0B412B"/>
-
-                        <circle cx="130" cy="130" r="26" fill="#fff" stroke="#65BD5E" stroke-width="4"/>
-                        <circle cx="130" cy="130" r="20" fill="#0B412B"/>
-                        <path d="M124 135c0-6 6-11 12-11 0 6-6 11-12 11Z" fill="#65BD5E"/>
-                        <path d="M136 135c0-6-6-11-12-11 0 6 6 11 12 11Z" fill="#A8E6A1"/>
-                        <path d="M122 136q8-1 16-8" stroke="#fff" stroke-width="1.8" stroke-linecap="round"/>
-                    </svg>
+                        <div id="success-fallback-qris-empty" style="width:200px;padding:24px 14px;border-radius:10px;background:#fff;border:1px dashed rgba(192,57,43,.35);color:#92400e;font-size:12px;line-height:1.5;margin:0 auto">
+                            QRIS statis toko belum diatur oleh admin. Silakan hubungi admin via WhatsApp untuk konfirmasi pembayaran.
+                        </div>
                     @endif
                     <div style="margin-top:8px;font-size:11px;font-weight:800;letter-spacing:1px;color:var(--green);background:#eef5ea;padding:3px 12px;border-radius:999px">SCAN &amp; BAYAR DI SINI</div>
                 </div>
@@ -1147,6 +1052,7 @@
 
     var isFallbackMode = false;
     var FLAT_ONGKIR = {{ (float) ($tarifOngkir ?? 2000) }};
+    var MIDTRANS_AKTIF = @json($midtransAktif ?? true);
 
     function currentPay() {
         return 'qris';
@@ -1990,7 +1896,7 @@
     }
 
     // Fungsi Mengaktifkan Fallback QRIS Statis
-    function activateFallbackMode(reasonMsg) {
+    function activateFallbackMode(reasonMsg, isManualMode) {
         if (isCheckoutResolved) return;
         isCheckoutResolved = true;
         if (activeLoadingTicker) clearInterval(activeLoadingTicker);
@@ -2000,11 +1906,17 @@
         var qrFallbackBox = document.getElementById('success-fallback-qr-box');
         var qrMidtransBox = document.getElementById('success-midtrans-qr-box');
         var qrExpiredBox = document.getElementById('success-midtrans-expired-box');
+        var fallbackBadgeText = document.getElementById('success-fallback-badge-text');
 
         if (qrLoadingBox) qrLoadingBox.style.display = 'none';
         if (qrMidtransBox) qrMidtransBox.style.display = 'none';
         if (qrExpiredBox) qrExpiredBox.style.display = 'none';
         if (qrFallbackBox) qrFallbackBox.style.display = 'block';
+        if (fallbackBadgeText) {
+            fallbackBadgeText.textContent = isManualMode
+                ? 'Pembayaran QRIS Statis'
+                : 'Pembayaran Dialihkan ke QRIS Statis';
+        }
 
         var payEl = document.getElementById('success-order-pay');
         if (payEl) {
@@ -2012,7 +1924,11 @@
             payEl.textContent = 'QRIS Statis — Menunggu Bukti Transfer';
         }
 
-        showFriendlyFallbackToast(reasonMsg || 'Wah, pembuatan QRIS otomatis sedang sedikit terkendala nih. Tapi jangan khawatir, kamu tetap bisa bayar pakai QRIS statis di bawah ini lalu unggah bukti transfer ya. Terima kasih banyak atas kesabaranmu! 😊');
+        if (isManualMode) {
+            showFriendlyFallbackToast(reasonMsg || 'Silakan scan QRIS statis di bawah ini lalu unggah bukti transfer ya!');
+        } else {
+            showFriendlyFallbackToast(reasonMsg || 'Wah, pembuatan QRIS otomatis sedang sedikit terkendala nih. Tapi jangan khawatir, kamu tetap bisa bayar pakai QRIS statis di bawah ini lalu unggah bukti transfer ya. Terima kasih banyak atas kesabaranmu! 😊');
+        }
     }
 
     // Submit Checkout
@@ -2120,9 +2036,17 @@
             if (qrFallbackBox) qrFallbackBox.style.display = 'none';
             if (qrExpiredBox) qrExpiredBox.style.display = 'none';
 
-            // ─── TIMER 10 DETIK: JIKA MELEBIHI 10 DETIK, AKTIFKAN FALLBACK QR ───
             isCheckoutResolved = false;
             activeOrderData = null;
+
+            // Jika admin menonaktifkan Payment Gateway (mode QRIS Statis Saja), langsung buka kotak QRIS Statis tanpa timer 10 detik
+            if (!MIDTRANS_AKTIF) {
+                if (codeEl) codeEl.textContent = 'Menunggu Pembayaran';
+                activateFallbackMode('Silakan scan QRIS statis di bawah ini lalu unggah bukti transfer ya!', true);
+                return;
+            }
+
+            // ─── TIMER 10 DETIK: JIKA MELEBIHI 10 DETIK, AKTIFKAN FALLBACK QR ───
             var remainingSec = 10;
             var countdownNum = document.getElementById('co-loading-countdown-num');
             if (countdownNum) countdownNum.textContent = '10';
@@ -2136,8 +2060,10 @@
                 }
             }, 1000);
 
+            var checkoutAbortController = typeof AbortController !== 'undefined' ? new AbortController() : null;
             if (activeCheckoutTimeout) clearTimeout(activeCheckoutTimeout);
             activeCheckoutTimeout = setTimeout(function () {
+                if (checkoutAbortController) checkoutAbortController.abort();
                 activateFallbackMode('Wah, proses pembuatan QRIS otomatis memakan waktu lebih dari 10 detik nih. Agar kamu tidak menunggu kelamaan, silakan scan QRIS statis di bawah ini dan unggah bukti transfer ya 😊');
             }, 10000);
 
@@ -2173,18 +2099,13 @@
                     'Accept': 'application/json',
                     'X-CSRF-TOKEN': token
                 },
+                signal: checkoutAbortController ? checkoutAbortController.signal : undefined,
                 body: formData
             }).then(function (res) {
-                return res.json().then(function (body) { return { ok: res.ok, body: body }; });
+                return res.json().then(function (body) { return { ok: res.ok, status: res.status, body: body }; });
             }).then(function (out) {
                 // Jika timeout 10 detik sudah keburu aktif
                 if (isCheckoutResolved) {
-                    if (out.ok && out.body && out.body.kode_pesanan) {
-                        activeOrderData = out.body;
-                        if (codeEl) codeEl.textContent = out.body.kode_pesanan;
-                        var trackerBtn = document.getElementById('success-tracker-btn');
-                        if (trackerBtn) trackerBtn.href = "{{ url('status-pesanan') }}/" + encodeURIComponent(out.body.kode_pesanan);
-                    }
                     return;
                 }
 
@@ -2194,11 +2115,25 @@
                     return;
                 }
 
+                // Error validasi (422) atau QRIS statis belum tersedia (503): kembalikan ke form checkout & tampilkan pesan
                 if (!out.ok) {
                     var firstErr = out.body && out.body.errors
                         ? Object.values(out.body.errors).flat()[0]
                         : null;
-                    activateFallbackMode(firstErr || (out.body && out.body.message) || null);
+                    var errMsg = firstErr || (out.body && out.body.message) || 'Terjadi kesalahan saat memproses pesanan.';
+
+                    if (out.status >= 500 && (!out.body || out.body.qris_statis_available !== false)) {
+                        activateFallbackMode(errMsg);
+                        return;
+                    }
+
+                    isCheckoutResolved = true;
+                    if (activeLoadingTicker) clearInterval(activeLoadingTicker);
+                    if (activeCheckoutTimeout) clearTimeout(activeCheckoutTimeout);
+                    if (successView) successView.style.display = 'none';
+                    if (formView) formView.style.display = 'block';
+                    showMsg(errMsg, true);
+                    if (window.hamtaToast) window.hamtaToast(errMsg);
                     return;
                 }
 

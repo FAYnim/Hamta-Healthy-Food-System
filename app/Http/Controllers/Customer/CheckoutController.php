@@ -83,8 +83,28 @@ class CheckoutController extends Controller
             ]);
         }
 
-        // ALUR 1: PEMBAYARAN QRIS (Pickup & Delivery) - Coba Midtrans dulu, jika gagal/down -> fallback_required tanpa insert ke DB
+        // ALUR 1: PEMBAYARAN QRIS (Pickup & Delivery) - Cek apakah mode Midtrans aktif; jika nonaktif langsung arahkan ke QRIS statis
         if (in_array($data['metode_bayar'], ['qris', 'midtrans'])) {
+            if (! Pengaturan::isMidtransAktif()) {
+                $qrisStatis = Pengaturan::getQrisStatis();
+
+                if (! $qrisStatis) {
+                    return response()->json([
+                        'fallback_required' => false,
+                        'qris_statis_available' => false,
+                        'message' => 'Pembayaran QRIS statis belum tersedia. Silakan coba lagi beberapa saat atau hubungi admin.',
+                    ], 503);
+                }
+
+                return response()->json([
+                    'fallback_required' => true,
+                    'mode' => 'qris_statis_only',
+                    'qris_statis_available' => true,
+                    'qris_statis_img' => asset('storage/'.$qrisStatis),
+                    'message' => 'Silakan lakukan pembayaran via QRIS statis di bawah ini dan unggah bukti transfer.',
+                ], 200);
+            }
+
             DB::beginTransaction();
 
             try {
@@ -139,8 +159,20 @@ class CheckoutController extends Controller
                     'trace' => $e->getTraceAsString(),
                 ]);
 
+                $qrisStatis = Pengaturan::getQrisStatis();
+
+                if (! $qrisStatis) {
+                    return response()->json([
+                        'fallback_required' => false,
+                        'qris_statis_available' => false,
+                        'message' => 'Layanan QRIS otomatis sedang gangguan dan QRIS statis toko belum tersedia. Silakan coba lagi beberapa saat atau hubungi admin.',
+                    ], 503);
+                }
+
                 return response()->json([
                     'fallback_required' => true,
+                    'qris_statis_available' => true,
+                    'qris_statis_img' => asset('storage/'.$qrisStatis),
                     'message' => 'Layanan QRIS otomatis sedang tidak dapat dijangkau. Silakan lakukan pembayaran via QRIS statis di bawah ini dan unggah bukti transfer.',
                 ], 200);
             }

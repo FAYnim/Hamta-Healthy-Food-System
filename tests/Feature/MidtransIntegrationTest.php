@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Models\Admin;
 use App\Models\Cabang;
+use App\Models\Pengaturan;
 use App\Models\Pesanan;
 use App\Models\Produk;
 use App\Services\MidtransService;
@@ -340,6 +341,11 @@ class MidtransIntegrationTest extends TestCase
 
     public function test_pickup_with_qris_rolls_back_and_returns_fallback_required_when_midtrans_fails(): void
     {
+        Pengaturan::create([
+            'qris_statis' => 'qris/toko-statis.png',
+            'tarif_ongkir' => 2000,
+        ]);
+
         $mockMidtrans = Mockery::mock(MidtransService::class);
         $mockMidtrans->shouldReceive('chargeQris')
             ->once()
@@ -366,9 +372,81 @@ class MidtransIntegrationTest extends TestCase
         $response->assertStatus(200)
             ->assertJson([
                 'fallback_required' => true,
+                'qris_statis_available' => true,
             ]);
 
         // Verifikasi DB bersih: 0 pesanan tersimpan di DB
+        $this->assertDatabaseCount('pesanan', 0);
+        $this->assertDatabaseCount('detail_pesanan', 0);
+    }
+
+    public function test_checkout_skips_midtrans_when_pakai_midtrans_is_disabled(): void
+    {
+        Pengaturan::create([
+            'qris_statis' => 'qris/toko-statis.png',
+            'tarif_ongkir' => 2000,
+            'pakai_midtrans' => false,
+        ]);
+
+        $mockMidtrans = Mockery::mock(MidtransService::class);
+        $mockMidtrans->shouldNotReceive('chargeQris');
+        $this->app->instance(MidtransService::class, $mockMidtrans);
+
+        $response = $this->postJson(route('customer.checkout.store'), [
+            'nama_pelanggan' => 'Sari Statis',
+            'no_whatsapp' => '081255554444',
+            'metode_ambil' => 'pickup',
+            'metode_bayar' => 'qris',
+            'cart' => [
+                [
+                    'tipe' => 'produk',
+                    'id_produk' => $this->produk->id_produk,
+                    'jumlah' => 1,
+                ],
+            ],
+        ]);
+
+        $response->assertStatus(200)
+            ->assertJson([
+                'fallback_required' => true,
+                'mode' => 'qris_statis_only',
+                'qris_statis_available' => true,
+            ]);
+
+        $this->assertDatabaseCount('pesanan', 0);
+    }
+
+    public function test_pickup_with_qris_returns_503_when_midtrans_fails_and_no_static_qris_configured(): void
+    {
+        $mockMidtrans = Mockery::mock(MidtransService::class);
+        $mockMidtrans->shouldReceive('chargeQris')
+            ->once()
+            ->andThrow(new \RuntimeException('Midtrans connection timeout or service down'));
+
+        $this->app->instance(MidtransService::class, $mockMidtrans);
+
+        $payload = [
+            'nama_pelanggan' => 'Doni No Fallback',
+            'no_whatsapp' => '081299998888',
+            'metode_ambil' => 'pickup',
+            'metode_bayar' => 'qris',
+            'cart' => [
+                [
+                    'tipe' => 'produk',
+                    'id_produk' => $this->produk->id_produk,
+                    'jumlah' => 1,
+                ],
+            ],
+        ];
+
+        $response = $this->postJson(route('customer.checkout.store'), $payload);
+
+        $response->assertStatus(503)
+            ->assertJson([
+                'fallback_required' => false,
+                'qris_statis_available' => false,
+            ]);
+
         $this->assertDatabaseCount('pesanan', 0);
         $this->assertDatabaseCount('detail_pesanan', 0);
     }

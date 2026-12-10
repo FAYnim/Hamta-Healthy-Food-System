@@ -16,6 +16,9 @@ export default function Pengaturan({ pengaturan, cabang = [] }) {
 
     const logoForm = useForm({ logo: null });
     const qrisForm = useForm({ qris_statis: null });
+    const modePembayaranForm = useForm({
+        pakai_midtrans: pengaturan?.pakai_midtrans ?? true,
+    });
     const kontakForm = useForm({
         whatsapp: pengaturan?.whatsapp || '',
         instagram: pengaturan?.instagram || '',
@@ -43,6 +46,10 @@ export default function Pengaturan({ pengaturan, cabang = [] }) {
     useEffect(() => {
         setQrisPreview(pengaturan?.qris_statis_url || '');
     }, [pengaturan?.qris_statis_url]);
+
+    useEffect(() => {
+        modePembayaranForm.setData('pakai_midtrans', pengaturan?.pakai_midtrans ?? true);
+    }, [pengaturan?.pakai_midtrans]);
 
     useEffect(() => {
         kontakForm.setData({
@@ -91,6 +98,26 @@ export default function Pengaturan({ pengaturan, cabang = [] }) {
         qrisForm.reset();
         if (qrisInputRef.current) qrisInputRef.current.value = '';
         setQrisPreview(pengaturan?.qris_statis_url || '');
+    };
+
+    const toggleModePembayaran = (nextPakaiMidtrans) => {
+        modePembayaranForm.setData('pakai_midtrans', nextPakaiMidtrans);
+        router.post(
+            '/admin/pengaturan/mode-pembayaran',
+            { pakai_midtrans: nextPakaiMidtrans ? 1 : 0 },
+            {
+                preserveScroll: true,
+                onError: (errors) => {
+                    modePembayaranForm.setData('pakai_midtrans', pengaturan?.pakai_midtrans ?? true);
+                    if (errors?.pakai_midtrans) {
+                        modePembayaranForm.setError('pakai_midtrans', errors.pakai_midtrans);
+                    }
+                },
+                onSuccess: () => {
+                    modePembayaranForm.clearErrors();
+                },
+            },
+        );
     };
 
     const submitQris = (e) => {
@@ -284,6 +311,58 @@ export default function Pengaturan({ pengaturan, cabang = [] }) {
                     {qrisForm.errors.qris_statis && (
                         <p className="text-sm text-red-600 mb-3">{qrisForm.errors.qris_statis}</p>
                     )}
+
+                    {/* Toggle Mode Pembayaran QRIS */}
+                    <div className="mb-5 p-4 rounded-xl bg-stone-50 border border-stone-200">
+                        <div className="flex items-start justify-between gap-3">
+                            <div>
+                                <p className="text-sm font-bold text-hamta-black">
+                                    Mode Pembayaran QRIS
+                                </p>
+                                <p className="text-xs text-hamta-gray mt-0.5 leading-relaxed">
+                                    {modePembayaranForm.data.pakai_midtrans
+                                        ? 'Aktif: Payment Gateway Otomatis (Midtrans). Otomatis fallback ke QRIS statis jika gangguan.'
+                                        : 'Aktif: QRIS Statis Saja. Semua transaksi QRIS (Online & Kasir) langsung memakai QRIS statis.'}
+                                </p>
+                            </div>
+                            <button
+                                type="button"
+                                role="switch"
+                                aria-checked={Boolean(modePembayaranForm.data.pakai_midtrans)}
+                                aria-label="Toggle Payment Gateway Midtrans"
+                                disabled={modePembayaranForm.processing}
+                                onClick={() => toggleModePembayaran(!modePembayaranForm.data.pakai_midtrans)}
+                                className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none ${
+                                    modePembayaranForm.data.pakai_midtrans ? 'bg-hamta-green' : 'bg-amber-500'
+                                } disabled:opacity-50`}
+                            >
+                                <span
+                                    className={`pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow transition duration-200 ease-in-out ${
+                                        modePembayaranForm.data.pakai_midtrans ? 'translate-x-5' : 'translate-x-0'
+                                    }`}
+                                />
+                            </button>
+                        </div>
+                        <div className="mt-2 flex items-center gap-2 text-[11px] font-semibold">
+                            <span
+                                className={`px-2 py-0.5 rounded-full ${
+                                    modePembayaranForm.data.pakai_midtrans
+                                        ? 'bg-hamta-green/15 text-[#2f6b2a]'
+                                        : 'bg-amber-100 text-amber-800'
+                                }`}
+                            >
+                                {modePembayaranForm.data.pakai_midtrans ? 'Midtrans Otomatis' : 'QRIS Statis Saja'}
+                            </span>
+                            {!pengaturan?.qris_statis_url && modePembayaranForm.data.pakai_midtrans && (
+                                <span className="text-stone-500">
+                                    Unggah QRIS statis dulu untuk mengaktifkan mode manual.
+                                </span>
+                            )}
+                        </div>
+                        {modePembayaranForm.errors.pakai_midtrans && (
+                            <p className="text-xs text-red-600 mt-2">{modePembayaranForm.errors.pakai_midtrans}</p>
+                        )}
+                    </div>
 
                     <form onSubmit={submitQris} className="flex-1 flex flex-col justify-between">
                         <div>

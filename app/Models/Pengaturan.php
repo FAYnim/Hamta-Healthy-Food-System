@@ -16,10 +16,12 @@ class Pengaturan extends Model
         'instagram',
         'tarif_ongkir',
         'qris_statis',
+        'pakai_midtrans',
     ];
 
     protected $casts = [
         'tarif_ongkir' => 'float',
+        'pakai_midtrans' => 'boolean',
     ];
 
     public static function getQrisStatis(): ?string
@@ -37,6 +39,20 @@ class Pengaturan extends Model
             return (float) (self::value('tarif_ongkir') ?? 2000.00);
         } catch (\Throwable) {
             return 2000.00;
+        }
+    }
+
+    /**
+     * Cek apakah pembayaran QRIS otomatis (Midtrans) sedang diaktifkan oleh admin.
+     */
+    public static function isMidtransAktif(): bool
+    {
+        try {
+            $val = self::value('pakai_midtrans');
+
+            return $val === null ? true : (bool) $val;
+        } catch (\Throwable) {
+            return true;
         }
     }
 }

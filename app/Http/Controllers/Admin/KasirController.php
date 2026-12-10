@@ -390,6 +390,14 @@ class KasirController extends Controller
      */
     private function siapkanResponQris(Pesanan $pesanan, string $namaPromo = ''): JsonResponse
     {
+        if (! Pengaturan::isMidtransAktif()) {
+            return $this->responQrisStatis(
+                $pesanan,
+                $namaPromo,
+                'Mode QRIS statis aktif. Tunjukkan QR ke customer lalu klik Konfirmasi Lunas setelah dibayar.'
+            );
+        }
+
         $grossAmount = (int) round((float) $pesanan->total_bayar);
 
         try {
@@ -423,27 +431,39 @@ class KasirController extends Controller
                 'kode_pesanan' => $pesanan->kode_pesanan,
             ]);
 
-            $pesanan->update([
-                'metode_bayar' => 'qris_statis',
-                'status_pembayaran' => 'menunggu_verifikasi',
-                'status_pesanan' => 'diproses',
-            ]);
-
-            $qrisStatis = Pengaturan::getQrisStatis();
-
-            return response()->json([
-                'ok' => true,
-                'mode' => 'qris_statis',
-                'kode_pesanan' => $pesanan->kode_pesanan,
-                'subtotal' => (float) $pesanan->subtotal,
-                'total_diskon' => (float) $pesanan->total_diskon,
-                'total_bayar' => (float) $pesanan->total_bayar,
-                'nama_promo' => $namaPromo,
-                'qris_statis_img' => $qrisStatis ? asset('storage/'.$qrisStatis) : null,
-                'status_pembayaran' => 'menunggu_verifikasi',
-                'fallback_message' => 'QRIS dinamis tidak dapat dijangkau. Menampilkan QRIS statis toko — klik Konfirmasi Lunas setelah customer membayar.',
-            ]);
+            return $this->responQrisStatis(
+                $pesanan,
+                $namaPromo,
+                'QRIS dinamis tidak dapat dijangkau. Menampilkan QRIS statis toko — klik Konfirmasi Lunas setelah customer membayar.'
+            );
         }
+    }
+
+    /**
+     * Alihkan pesanan kasir ke QRIS statis toko dengan verifikasi manual.
+     */
+    private function responQrisStatis(Pesanan $pesanan, string $namaPromo, string $message): JsonResponse
+    {
+        $pesanan->update([
+            'metode_bayar' => 'qris_statis',
+            'status_pembayaran' => 'menunggu_verifikasi',
+            'status_pesanan' => 'diproses',
+        ]);
+
+        $qrisStatis = Pengaturan::getQrisStatis();
+
+        return response()->json([
+            'ok' => true,
+            'mode' => 'qris_statis',
+            'kode_pesanan' => $pesanan->kode_pesanan,
+            'subtotal' => (float) $pesanan->subtotal,
+            'total_diskon' => (float) $pesanan->total_diskon,
+            'total_bayar' => (float) $pesanan->total_bayar,
+            'nama_promo' => $namaPromo,
+            'qris_statis_img' => $qrisStatis ? asset('storage/'.$qrisStatis) : null,
+            'status_pembayaran' => 'menunggu_verifikasi',
+            'fallback_message' => $message,
+        ]);
     }
 
     private function extractQrUrl(array $response): ?string

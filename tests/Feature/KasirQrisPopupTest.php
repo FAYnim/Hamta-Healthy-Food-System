@@ -245,4 +245,44 @@ class KasirQrisPopupTest extends TestCase
                 'status_pesanan' => 'batal',
             ]);
     }
+
+    public function test_kasir_langsung_pakai_qris_statis_tanpa_memanggil_midtrans_saat_toggle_nonaktif(): void
+    {
+        Pengaturan::create([
+            'qris_statis' => 'qris/toko-statis.png',
+            'tarif_ongkir' => 2000,
+            'pakai_midtrans' => false,
+        ]);
+
+        $mockMidtrans = Mockery::mock(MidtransService::class);
+        $mockMidtrans->shouldNotReceive('chargeQris');
+        $this->app->instance(MidtransService::class, $mockMidtrans);
+
+        $response = $this->withSession($this->adminSession())
+            ->postJson(route('admin.kasir.store'), [
+                'id_cabang' => $this->cabangMerr->id_cabang,
+                'nama_pelanggan' => 'Rina Statis',
+                'metode_bayar' => 'qris',
+                'cart' => [
+                    [
+                        'tipe' => 'produk',
+                        'id_produk' => $this->produk->id_produk,
+                        'jumlah' => 1,
+                    ],
+                ],
+            ]);
+
+        $response->assertOk()
+            ->assertJson([
+                'ok' => true,
+                'mode' => 'qris_statis',
+                'status_pembayaran' => 'menunggu_verifikasi',
+            ]);
+
+        $this->assertDatabaseHas('pesanan', [
+            'kode_pesanan' => $response->json('kode_pesanan'),
+            'metode_bayar' => 'qris_statis',
+            'status_pembayaran' => 'menunggu_verifikasi',
+        ]);
+    }
 }

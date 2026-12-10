@@ -30,6 +30,8 @@ CREATE TABLE pengaturan (
     whatsapp       VARCHAR(20) NULL,
     instagram      VARCHAR(50) NULL,
     tarif_ongkir   DECIMAL(10,2) NOT NULL DEFAULT 2000.00,
+    qris_statis    VARCHAR(255) NULL,
+    pakai_midtrans BOOLEAN NOT NULL DEFAULT TRUE,
     created_at     TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
     updated_at     TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
 ) ENGINE=InnoDB;

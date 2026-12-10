@@ -115,6 +115,7 @@ Route::get('/checkout', function () {
     return view('customer.checkout', [
         'tarifOngkir' => Pengaturan::getTarifOngkir(),
         'qrisStatis' => Pengaturan::getQrisStatis(),
+        'midtransAktif' => Pengaturan::isMidtransAktif(),
         'cabang' => Cabang::all(),
     ]);
 })->name('customer.checkout');
@@ -181,6 +182,8 @@ Route::middleware(['admin.auth', 'admin.inertia'])->group(function () {
         ->name('admin.pengaturan.identitas');
     Route::post('/admin/pengaturan/qris', [PengaturanController::class, 'updateQrisStatis'])
         ->name('admin.pengaturan.qris');
+    Route::post('/admin/pengaturan/mode-pembayaran', [PengaturanController::class, 'updateModePembayaran'])
+        ->name('admin.pengaturan.mode_pembayaran');
     Route::post('/admin/pengaturan/kontak', [PengaturanController::class, 'updateKontak'])
         ->name('admin.pengaturan.kontak');
     Route::post('/admin/pengaturan/pengiriman', [PengaturanController::class, 'updatePengiriman'])

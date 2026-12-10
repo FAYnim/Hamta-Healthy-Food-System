@@ -8,6 +8,7 @@ use App\Models\Pengaturan;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -39,6 +40,7 @@ class PengaturanController extends Controller
             'pengaturan' => [
                 'logo_url' => $pengaturan->logo ? Storage::url($pengaturan->logo) : null,
                 'qris_statis_url' => $pengaturan->qris_statis ? Storage::url($pengaturan->qris_statis) : null,
+                'pakai_midtrans' => (bool) ($pengaturan->pakai_midtrans ?? true),
                 'whatsapp' => $pengaturan->whatsapp ?? '',
                 'instagram' => $pengaturan->instagram ?? '',
                 'tarif_ongkir' => (float) ($pengaturan->tarif_ongkir ?? 2000),
@@ -101,7 +103,12 @@ class PengaturanController extends Controller
             $qris = null;
         }
 
-        $pengaturan->update(['qris_statis' => $qris]);
+        $updateData = ['qris_statis' => $qris];
+        if ($qris === null && $request->boolean('hapus_qris')) {
+            $updateData['pakai_midtrans'] = true;
+        }
+
+        $pengaturan->update($updateData);
 
         if ($qrisLama && $qris !== $qrisLama) {
             Storage::disk('public')->delete($qrisLama);
@@ -110,6 +117,35 @@ class PengaturanController extends Controller
         $pesan = $qris === null && $request->boolean('hapus_qris')
             ? 'QRIS statis berhasil dihapus.'
             : 'QRIS statis berhasil diperbarui.';
+
+        return redirect()->route('admin.pengaturan')
+            ->with('success', $pesan);
+    }
+
+    public function updateModePembayaran(Request $request): RedirectResponse
+    {
+        $data = $request->validate([
+            'pakai_midtrans' => ['required', 'boolean'],
+        ]);
+
+        $pengaturan = Pengaturan::firstOrCreate([], [
+            'whatsapp' => '+6285812345678',
+            'instagram' => '@hamta.sby',
+        ]);
+
+        $pakaiMidtrans = (bool) $data['pakai_midtrans'];
+
+        if (! $pakaiMidtrans && empty($pengaturan->qris_statis)) {
+            throw ValidationException::withMessages([
+                'pakai_midtrans' => 'Unggah gambar QRIS statis terlebih dahulu sebelum mengaktifkan mode QRIS Statis saja.',
+            ]);
+        }
+
+        $pengaturan->update(['pakai_midtrans' => $pakaiMidtrans]);
+
+        $pesan = $pakaiMidtrans
+            ? 'Mode pembayaran diubah ke Payment Gateway Otomatis (Midtrans).'
+            : 'Mode pembayaran diubah ke QRIS Statis Saja (verifikasi manual).';
 
         return redirect()->route('admin.pengaturan')
             ->with('success', $pesan);

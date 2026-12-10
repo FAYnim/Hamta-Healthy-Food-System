@@ -89,4 +89,60 @@ class PengaturanQrisStatisTest extends TestCase
         $response->assertStatus(200);
         $response->assertViewHas('qrisStatis', 'pengaturan/sample_qris.png');
     }
+
+    public function test_admin_tidak_bisa_aktifkan_mode_qris_statis_jika_gambar_belum_diunggah(): void
+    {
+        $admin = Admin::create([
+            'nama' => 'Admin Mode',
+            'username' => 'adminmode1',
+            'password' => bcrypt('password'),
+        ]);
+
+        Pengaturan::create([
+            'qris_statis' => null,
+            'pakai_midtrans' => true,
+        ]);
+
+        $response = $this->withSession(['admin_id' => $admin->id_admin])
+            ->post(route('admin.pengaturan.mode_pembayaran'), [
+                'pakai_midtrans' => false,
+            ]);
+
+        $response->assertSessionHasErrors('pakai_midtrans');
+        $this->assertTrue(Pengaturan::isMidtransAktif());
+    }
+
+    public function test_admin_bisa_toggle_mode_qris_statis_dan_auto_reset_saat_gambar_dihapus(): void
+    {
+        Storage::fake('public');
+
+        $admin = Admin::create([
+            'nama' => 'Admin Mode 2',
+            'username' => 'adminmode2',
+            'password' => bcrypt('password'),
+        ]);
+
+        $path = UploadedFile::fake()->create('qris.png', 100, 'image/png')->store('pengaturan', 'public');
+        Pengaturan::create([
+            'qris_statis' => $path,
+            'pakai_midtrans' => true,
+        ]);
+
+        $this->withSession(['admin_id' => $admin->id_admin])
+            ->post(route('admin.pengaturan.mode_pembayaran'), [
+                'pakai_midtrans' => false,
+            ])
+            ->assertRedirect(route('admin.pengaturan'));
+
+        $this->assertFalse(Pengaturan::isMidtransAktif());
+
+        // Hapus gambar QRIS statis -> otomatis kembali ke mode Midtrans
+        $this->withSession(['admin_id' => $admin->id_admin])
+            ->post(route('admin.pengaturan.qris'), [
+                'hapus_qris' => true,
+            ])
+            ->assertRedirect(route('admin.pengaturan'));
+
+        $this->assertTrue(Pengaturan::isMidtransAktif());
+    }
 }
